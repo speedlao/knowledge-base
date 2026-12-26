@@ -94,6 +94,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         @app.get("/{full_path:path}")
         async def spa(full_path: str):
+            if full_path.startswith("api/"):
+                return JSONResponse(status_code=404, content=error_body("not_found", "接口不存在"))
             candidate = (static_root / full_path).resolve()
             if candidate.is_file() and candidate.is_relative_to(static_root):
                 return FileResponse(candidate)

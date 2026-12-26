@@ -1,0 +1,49 @@
+import type { SVGProps } from 'react'
+
+const paths: Record<string, string> = {
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  search: 'M10.5 3a7.5 7.5 0 1 0 4.7 13.4L21 21',
+  chevron: 'M9 6l6 6-6 6',
+  back: 'M15 6l-6 6 6 6',
+  plus: 'M12 5v14M5 12h14',
+  edit: 'M4 20h4L20 8l-4-4L4 16v4z',
+  trash: 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13',
+  history: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3 4v5h5M12 8v4l3 2',
+  sun: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  file: 'M6 2h9l5 5v15H6zM15 2v5h5',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  user: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21c0-3.5 3.6-6 8-6s8 2.5 8 6',
+}
+
+export function Icon({
+  name,
+  size = 18,
+  ...props
+}: { name: string; size?: number } & SVGProps<SVGSVGElement>) {
+  if (name === 'dots') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden {...props}>
+        <circle cx="5" cy="12" r="1.7" />
+        <circle cx="12" cy="12" r="1.7" />
+        <circle cx="19" cy="12" r="1.7" />
+      </svg>
+    )
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      {...props}
+    >
+      <path d={paths[name] ?? ''} />
+    </svg>
+  )
+}

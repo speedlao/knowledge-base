@@ -1,0 +1,179 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { adminApi } from '../../shared/api/api'
+import { useAuth } from '../auth/useAuth'
+import { Button, Center, EmptyState, Input, Spinner } from '../../shared/ui/bits'
+import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
+import { useToast } from '../../shared/ui/Toast'
+import { ApiError } from '../../shared/api/client'
+
+/** /admin/users —— 仅 admin：列表 / 创建 / 重置密码 / 启停 / 管理员切换 */
+export function AdminPage() {
+  const { user } = useAuth()
+  const qc = useQueryClient()
+  const { push } = useToast()
+  const [creating, setCreating] = useState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [makeAdmin, setMakeAdmin] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [dialog, setDialog] = useState<
+    | null
+    | { kind: 'reset'; target: string }
+    | { kind: 'toggle'; target: string; active: boolean }
+    | { kind: 'admin'; target: string; admin: boolean }
+  >(null)
+
+  const list = useQuery({ queryKey: ['admin-users'], queryFn: adminApi.list, enabled: !!user?.is_admin })
+
+  if (!user?.is_admin) return <EmptyState icon="🔒" title="需要管理员权限" />
+  if (list.isPending) return <Center><Spinner className="h-6 w-6" /></Center>
+  if (list.isError) return <Center>加载失败</Center>
+
+  const err = (e: unknown) => push(e instanceof ApiError ? e.message : '操作失败', 'error')
+  const refresh = () => qc.invalidateQueries({ queryKey: ['admin-users'] })
+
+  const create = async () => {
+    setBusy(true)
+    try {
+      await adminApi.create(username.trim(), password, makeAdmin)
+      push(`已创建用户 ${username.trim()}`, 'success')
+      setUsername('')
+      setPassword('')
+      setMakeAdmin(false)
+      setCreating(false)
+      refresh()
+    } catch (e) {
+      err(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto h-full max-w-3xl overflow-auto p-4 sm:p-6">
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-lg font-bold">用户管理</h1>
+        <Button variant="primary" onClick={() => setCreating((v) => !v)}>
+          ＋ 创建用户
+        </Button>
+      </div>
+
+      {creating && (
+        <form
+          className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void create()
+          }}
+        >
+          <label className="text-xs">
+            用户名
+            <Input className="mt-1" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="小写字母/数字/-/_，2–32" />
+          </label>
+          <label className="text-xs">
+            密码
+            <Input className="mt-1" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="至少 8 位" />
+          </label>
+          <label className="flex items-center gap-1.5 pb-2 text-xs">
+            <input type="checkbox" checked={makeAdmin} onChange={(e) => setMakeAdmin(e.target.checked)} className="accent-indigo-600" />
+            管理员
+          </label>
+          <Button type="submit" variant="primary" className="mb-0.5" disabled={busy || !username || !password}>
+            {busy ? '创建中…' : '创建'}
+          </Button>
+        </form>
+      )}
+
+      <div className="overflow-hidden rounded-xl ring-1 ring-zinc-200 dark:ring-zinc-700">
+        <table className="w-full text-sm">
+          <thead className="bg-zinc-50 text-left text-xs text-zinc-500 dark:bg-zinc-900">
+            <tr>
+              <th className="px-4 py-2.5">用户名</th>
+              <th className="px-4 py-2.5">角色</th>
+              <th className="px-4 py-2.5">状态</th>
+              <th className="px-4 py-2.5">创建时间</th>
+              <th className="px-4 py-2.5 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.data.users.map((u) => (
+              <tr key={u.username} className="border-t border-zinc-100 dark:border-zinc-800">
+                <td className="px-4 py-2.5 font-medium">{u.username}</td>
+                <td className="px-4 py-2.5">{u.is_admin ? <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-xs text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">管理员</span> : '普通'}</td>
+                <td className="px-4 py-2.5">
+                  {u.is_active ? <span className="text-emerald-600">启用</span> : <span className="text-rose-600">已禁用</span>}
+                </td>
+                <td className="px-4 py-2.5 text-xs text-zinc-400">{u.created_at ? new Date(u.created_at).toLocaleString() : '—'}</td>
+                <td className="px-4 py-2.5 text-right">
+                  <div className="flex justify-end gap-1">
+                    <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'reset', target: u.username })}>
+                      重置密码
+                    </Button>
+                    <Button
+                      className="px-2 py-1 text-xs"
+                      onClick={() => setDialog({ kind: 'toggle', target: u.username, active: u.is_active })}
+                    >
+                      {u.is_active ? '禁用' : '启用'}
+                    </Button>
+                    <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'admin', target: u.username, admin: u.is_admin })}>
+                      {u.is_admin ? '取消管理员' : '设为管理员'}
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {dialog?.kind === 'reset' && (
+        <PromptDialog
+          title={`重置密码：${dialog.target}`}
+          label="新密码（至少 8 位）"
+          validate={(v) => (v.length < 8 ? '至少 8 位' : null)}
+          onSubmit={async (v) => {
+            try {
+              await adminApi.patch(dialog.target, { password: v })
+              push('密码已重置', 'success')
+            } catch (e) {
+              err(e)
+            }
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'toggle' && (
+        <ConfirmDialog
+          title={dialog.active ? '禁用用户' : '启用用户'}
+          message={`确定${dialog.active ? '禁用' : '启用'}「${dialog.target}」？${dialog.active ? '该用户将无法登录。' : ''}`}
+          danger={dialog.active}
+          onConfirm={async () => {
+            try {
+              await adminApi.patch(dialog.target, { is_active: !dialog.active })
+              refresh()
+            } catch (e) {
+              err(e)
+            }
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'admin' && (
+        <ConfirmDialog
+          title={dialog.admin ? '取消管理员' : '设为管理员'}
+          message={`确定将「${dialog.target}」${dialog.admin ? '取消' : '设为'}管理员？`}
+          onConfirm={async () => {
+            try {
+              await adminApi.patch(dialog.target, { is_admin: !dialog.admin })
+              refresh()
+            } catch (e) {
+              err(e)
+            }
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  )
+}

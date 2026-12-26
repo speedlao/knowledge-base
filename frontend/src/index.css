@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --kb-accent: #4f46e5;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  font-family: ui-sans-serif, system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+/* ── Markdown 渲染（view 形态）── */
+.kb-md {
+  @apply text-[15px] leading-7 break-words;
+}
+.kb-md h1 { @apply text-2xl font-bold mt-8 mb-4 border-b border-zinc-200 pb-2 dark:border-zinc-800; }
+.kb-md h2 { @apply text-xl font-bold mt-7 mb-3; }
+.kb-md h3 { @apply text-lg font-semibold mt-6 mb-2; }
+.kb-md h4, .kb-md h5, .kb-md h6 { @apply font-semibold mt-5 mb-2; }
+.kb-md p { @apply my-3; }
+.kb-md a { @apply text-indigo-600 hover:underline dark:text-indigo-400; }
+.kb-md ul { @apply list-disc pl-6 my-3 space-y-1; }
+.kb-md ol { @apply list-decimal pl-6 my-3 space-y-1; }
+.kb-md blockquote { @apply border-l-4 border-zinc-300 pl-4 my-3 text-zinc-600 dark:border-zinc-600 dark:text-zinc-400; }
+.kb-md code { @apply rounded bg-zinc-100 px-1.5 py-0.5 text-[13px] font-mono dark:bg-zinc-800; }
+.kb-md pre { @apply overflow-x-auto rounded-lg bg-zinc-50 p-4 my-4 text-[13px] dark:bg-zinc-900; }
+.kb-md pre code { @apply bg-transparent p-0; }
+.kb-md table { @apply my-4 w-full border-collapse text-sm; display: block; max-width: 100%; overflow-x: auto; }
+.kb-md th, .kb-md td { @apply border border-zinc-300 px-3 py-1.5 text-left dark:border-zinc-700; }
+.kb-md th { @apply bg-zinc-100 font-semibold dark:bg-zinc-800; }
+.kb-md img { @apply my-3 max-w-full rounded; }
+.kb-md hr { @apply my-6 border-zinc-200 dark:border-zinc-800; }
+.kb-md input[type="checkbox"] { @apply mr-1.5 accent-indigo-600; }
+.kb-md mark { @apply bg-yellow-200 text-inherit dark:bg-yellow-700; }
+
+/* shiki 生成的 pre 自带背景色，去掉我们的双重背景 */
+.kb-md pre.shiki, pre.shiki { background-color: transparent; }
+
+/* ── diff 着色 ── */
+.kb-diff { @apply overflow-x-auto rounded-lg bg-zinc-50 p-3 font-mono text-[12.5px] leading-5 whitespace-pre dark:bg-zinc-900; }
+.kb-diff .add { @apply bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200; }
+.kb-diff .del { @apply bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200; }
+.kb-diff .hunk { @apply text-sky-600 dark:text-sky-400; }
+.kb-diff .meta { @apply text-zinc-500; }
+
+/* ── CodeMirror 容器 ── */
+.kb-editor { @apply h-full; }
+.kb-editor .cm-editor { @apply h-full outline-none; }
+.kb-editor .cm-scroller { @apply font-mono text-[14px] leading-6; }
+.kb-editor.cm-focused { outline: none; }
+
+/* ── 细滚动条 ── */
+.kb-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.kb-scroll::-webkit-scrollbar-thumb { @apply rounded-full bg-zinc-300 dark:bg-zinc-700; }
+.kb-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ── 触控目标 ── */
+@media (pointer: coarse) {
+  .kb-touch { min-height: 44px; min-width: 44px; }
+}

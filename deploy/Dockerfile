@@ -1,10 +1,15 @@
-# syntax=docker/dockerfile:1
+# Knowledge Base 单容器镜像：前端构建 → Python 运行时
+# 构建：docker build -f deploy/Dockerfile -t knowledge-base .
+# （国内网络可为 node/python 基础镜像配置 registry mirror 或预拉取 retag）
 
 # ── 前端构建 ────────────────────────────────────────────────
 FROM node:22-alpine AS web-build
 WORKDIR /web
-COPY frontend/package.json frontend/pnpm-lock.yaml ./
-RUN corepack enable && pnpm install --frozen-lockfile
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/.npmrc ./
+# 固定 pnpm 版本（corepack 默认会拉最新大版本，策略/行为随版本变化）
+RUN corepack enable \
+    && corepack prepare pnpm@10.34.10 --activate \
+    && pnpm install --frozen-lockfile
 COPY frontend/ ./
 RUN pnpm build
 

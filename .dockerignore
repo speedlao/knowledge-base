@@ -1,0 +1,16 @@
+# 构建上下文瘦身：绝不把本地依赖/产物/数据送进镜像
+.git
+.gitignore
+**/node_modules
+**/dist
+**/dev-dist
+**/__pycache__
+**/.venv
+**/*.pyc
+**/*.db
+**/*.sqlite*
+backend/data
+deploy/data
+data
+*.log
+.DS_Store

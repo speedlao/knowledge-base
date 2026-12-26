@@ -1,46 +1,51 @@
-// shiki 单例：常用语言子集 + JS 正则引擎（无 wasm，测试环境可用）
-import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+// shiki 懒加载：常用语言子集 + JS 正则引擎（无 wasm，测试环境可用）
+// 全部动态 import，避免 shiki 进入主包
+import type { HighlighterCore } from 'shiki/core'
 
-import langJs from '@shikijs/langs/javascript'
-import langTs from '@shikijs/langs/typescript'
-import langJsx from '@shikijs/langs/jsx'
-import langTsx from '@shikijs/langs/tsx'
-import langJson from '@shikijs/langs/json'
-import langBash from '@shikijs/langs/bash'
-import langPython from '@shikijs/langs/python'
-import langYaml from '@shikijs/langs/yaml'
-import langHtml from '@shikijs/langs/html'
-import langCss from '@shikijs/langs/css'
-import langSql from '@shikijs/langs/sql'
-import langGo from '@shikijs/langs/go'
-import langRust from '@shikijs/langs/rust'
-import langJava from '@shikijs/langs/java'
-import langC from '@shikijs/langs/c'
-import langCpp from '@shikijs/langs/cpp'
-import langDiff from '@shikijs/langs/diff'
-import langToml from '@shikijs/langs/toml'
-import langXml from '@shikijs/langs/xml'
-import langMarkdown from '@shikijs/langs/markdown'
-import langShell from '@shikijs/langs/shell'
-import langDockerfile from '@shikijs/langs/dockerfile'
-
-import themeLight from '@shikijs/themes/github-light'
-import themeDark from '@shikijs/themes/github-dark'
+const LANG_IMPORTS: Array<() => Promise<unknown>> = [
+  () => import('@shikijs/langs/javascript'),
+  () => import('@shikijs/langs/typescript'),
+  () => import('@shikijs/langs/jsx'),
+  () => import('@shikijs/langs/tsx'),
+  () => import('@shikijs/langs/json'),
+  () => import('@shikijs/langs/bash'),
+  () => import('@shikijs/langs/python'),
+  () => import('@shikijs/langs/yaml'),
+  () => import('@shikijs/langs/html'),
+  () => import('@shikijs/langs/css'),
+  () => import('@shikijs/langs/sql'),
+  () => import('@shikijs/langs/go'),
+  () => import('@shikijs/langs/rust'),
+  () => import('@shikijs/langs/java'),
+  () => import('@shikijs/langs/c'),
+  () => import('@shikijs/langs/cpp'),
+  () => import('@shikijs/langs/diff'),
+  () => import('@shikijs/langs/toml'),
+  () => import('@shikijs/langs/xml'),
+  () => import('@shikijs/langs/markdown'),
+  () => import('@shikijs/langs/shell'),
+  () => import('@shikijs/langs/dockerfile'),
+]
 
 let instance: Promise<HighlighterCore> | null = null
 
 export function getShiki(): Promise<HighlighterCore> {
   if (!instance) {
-    instance = createHighlighterCore({
-      langs: [
-        langJs, langTs, langJsx, langTsx, langJson, langBash, langPython, langYaml,
-        langHtml, langCss, langSql, langGo, langRust, langJava, langC, langCpp,
-        langDiff, langToml, langXml, langMarkdown, langShell, langDockerfile,
-      ],
-      themes: [themeLight, themeDark],
-      engine: createJavaScriptRegexEngine(),
-    })
+    instance = (async () => {
+      const [{ createHighlighterCore }, { createJavaScriptRegexEngine }, langMods, themeLight, themeDark] =
+        await Promise.all([
+          import('shiki/core'),
+          import('shiki/engine/javascript'),
+          Promise.all(LANG_IMPORTS.map((f) => f())),
+          import('@shikijs/themes/github-light'),
+          import('@shikijs/themes/github-dark'),
+        ])
+      return createHighlighterCore({
+        langs: langMods.map((m) => (m as { default: unknown }).default) as never,
+        themes: [(themeLight as { default: unknown }).default, (themeDark as { default: unknown }).default] as never,
+        engine: createJavaScriptRegexEngine(),
+      })
+    })()
   }
   return instance
 }

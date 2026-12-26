@@ -1,0 +1,24 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { LoginPage } from '../features/auth/LoginPage'
+import { MainShell } from './MainShell'
+import { EntryArea } from '../features/entry/EntryPane'
+import { HistoryPage } from '../features/history/HistoryPage'
+import { SearchPage } from '../features/search/SearchPage'
+import { AdminPage } from '../features/admin/UsersPage'
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route element={<MainShell />}>
+          <Route index element={<EntryArea />} />
+          <Route path="h/:encPath" element={<HistoryPage />} />
+          <Route path="search" element={<SearchPage />} />
+          <Route path="admin/users" element={<AdminPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}

@@ -1,0 +1,260 @@
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { entriesApi, foldersApi, treeApi } from '../../shared/api/api'
+import type { TreeStat } from '../../shared/api/types'
+import { caselessCompare, ensureMd, parentPath, basename } from '../../shared/lib/paths'
+import { ContextMenu, type MenuState } from '../../shared/ui/Menu'
+import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
+import { Button, EmptyState, Spinner } from '../../shared/ui/bits'
+import { useToast } from '../../shared/ui/Toast'
+import { ApiError } from '../../shared/api/client'
+
+interface Props {
+  activePath: string | null
+  onOpen: (path: string) => void
+  onOpenEdit: (path: string) => void
+  onOpenHistory: (path: string) => void
+}
+
+type DialogState =
+  | null
+  | { kind: 'new-entry'; dir: string }
+  | { kind: 'new-folder'; dir: string }
+  | { kind: 'rename'; path: string }
+  | { kind: 'move'; path: string }
+  | { kind: 'delete-entry'; path: string }
+  | { kind: 'delete-dir'; path: string }
+
+const NAME_BAD = /[\\/:*?"<>|\x00-\x1f]/
+
+function validateName(v: string): string | null {
+  if (NAME_BAD.test(v)) return '包含非法字符'
+  if (v.startsWith('.')) return '不能以 . 开头'
+  return null
+}
+
+export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Props) {
+  const qc = useQueryClient()
+  const { push } = useToast()
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [menu, setMenu] = useState<MenuState | null>(null)
+  const [dialog, setDialog] = useState<DialogState>(null)
+  const longPress = useRef<number | null>(null)
+
+  const tree = useQuery({ queryKey: ['tree'], queryFn: treeApi.get })
+
+  const invalidateTree = () => qc.invalidateQueries({ queryKey: ['tree'] })
+  const onError = (e: unknown) => push(e instanceof ApiError ? e.message : '操作失败', 'error')
+
+  const mut = useMutation({
+    mutationFn: async (fn: () => Promise<unknown>) => fn(),
+    onError,
+    onSuccess: () => {
+      invalidateTree()
+      // 结构变化后 entry / 历史 / 搜索缓存全部作废
+      qc.invalidateQueries({ queryKey: ['entry'] })
+      qc.invalidateQueries({ queryKey: ['history'] })
+      qc.invalidateQueries({ queryKey: ['history-content'] })
+      qc.invalidateQueries({ queryKey: ['history-diff'] })
+    },
+  })
+
+  const toggle = (p: string) =>
+    setExpanded((s) => {
+      const n = new Set(s)
+      if (n.has(p)) n.delete(p)
+      else n.add(p)
+      return n
+    })
+
+  // 展开选中项的所有祖先
+  useEffect(() => {
+    if (!activePath) return
+    setExpanded((s) => {
+      const n = new Set(s)
+      const segs = activePath.split('/')
+      let acc = ''
+      for (let i = 0; i < segs.length - 1; i++) {
+        acc = acc ? `${acc}/${segs[i]}` : segs[i]
+        n.add(acc)
+      }
+      return n
+    })
+  }, [activePath])
+
+  const openMenu = (e: { clientX: number; clientY: number }, node: TreeStat) => {
+    const items =
+      node.type === 'entry'
+        ? [
+            { label: '打开', onClick: () => onOpen(node.path) },
+            { label: '编辑', onClick: () => onOpenEdit(node.path) },
+            { label: '历史版本', onClick: () => onOpenHistory(node.path) },
+            { label: '重命名…', onClick: () => setDialog({ kind: 'rename', path: node.path }) },
+            { label: '移动到…', onClick: () => setDialog({ kind: 'move', path: node.path }) },
+            { label: '删除', danger: true, onClick: () => setDialog({ kind: 'delete-entry', path: node.path }) },
+          ]
+        : [
+            { label: '新建 entry…', onClick: () => setDialog({ kind: 'new-entry', dir: node.path }) },
+            { label: '新建目录…', onClick: () => setDialog({ kind: 'new-folder', dir: node.path }) },
+            { label: '重命名…', onClick: () => setDialog({ kind: 'rename', path: node.path }) },
+            { label: '移动到…', onClick: () => setDialog({ kind: 'move', path: node.path }) },
+            { label: '删除目录', danger: true, onClick: () => setDialog({ kind: 'delete-dir', path: node.path }) },
+          ]
+    setMenu({ x: e.clientX, y: e.clientY, items })
+  }
+
+  const renderNodes = (nodes: TreeStat[], depth: number) => {
+    const sorted = [...nodes].sort((a, b) => {
+      if (a.type !== b.type) return a.type === 'dir' ? -1 : 1
+      return caselessCompare(a.name, b.name)
+    })
+    return sorted.map((node) => (
+      <div key={node.path}>
+        <div
+          className={
+            'flex cursor-pointer select-none items-center gap-1 rounded py-1.5 pr-2 text-sm ' +
+            (activePath === node.path
+              ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200'
+              : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')
+          }
+          style={{ paddingLeft: 8 + depth * 14 }}
+          onClick={() => (node.type === 'dir' ? toggle(node.path) : onOpen(node.path))}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            openMenu(e, node)
+          }}
+          onTouchStart={(e) => {
+            const t = e.touches[0]
+            longPress.current = window.setTimeout(() => openMenu({ clientX: t.clientX, clientY: t.clientY }, node), 600)
+          }}
+          onTouchEnd={() => {
+            if (longPress.current) window.clearTimeout(longPress.current)
+          }}
+          onTouchMove={() => {
+            if (longPress.current) window.clearTimeout(longPress.current)
+          }}
+        >
+          <span className="w-4 shrink-0 text-center text-xs opacity-60">
+            {node.type === 'dir' ? (expanded.has(node.path) ? '▾' : '▸') : '📄'}
+          </span>
+          <span className="truncate">{node.name}</span>
+        </div>
+        {node.type === 'dir' && expanded.has(node.path) && renderNodes(node.children, depth + 1)}
+      </div>
+    ))
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-200 px-2 py-2 dark:border-zinc-800">
+        <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'new-entry', dir: '' })}>
+          ＋ entry
+        </Button>
+        <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'new-folder', dir: '' })}>
+          ＋ 目录
+        </Button>
+        <Button
+          className="ml-auto px-2 py-1 text-xs"
+          variant="ghost"
+          onClick={() => void tree.refetch()}
+          title="刷新"
+        >
+          ⟳
+        </Button>
+      </div>
+      <div className="kb-scroll min-h-0 flex-1 overflow-auto px-1.5 py-1">
+        {tree.isPending && (
+          <div className="p-4">
+            <Spinner />
+          </div>
+        )}
+        {tree.isError && (
+          <div className="p-4 text-xs text-rose-600">目录加载失败：{(tree.error as Error)?.message ?? ''}</div>
+        )}
+        {tree.data && tree.data.root.length === 0 && (
+          <EmptyState icon="🗂" title="还没有内容" hint="点击上方「＋ entry」创建第一篇笔记" />
+        )}
+        {tree.data && renderNodes(tree.data.root, 0)}
+      </div>
+
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
+
+      {dialog?.kind === 'new-entry' && (
+        <PromptDialog
+          title={dialog.dir ? `在 ${dialog.dir}/ 下新建 entry` : '新建 entry'}
+          label="文件名（自动补 .md）"
+          placeholder="我的笔记"
+          validate={(v) => validateName(v) ?? (v.includes('/') ? '不能包含 /' : null)}
+          onSubmit={(v) =>
+            mut.mutate(async () => {
+              const path = dialog.dir ? `${dialog.dir}/${ensureMd(v)}` : ensureMd(v)
+              await entriesApi.put(path, '')
+              onOpenEdit(path)
+            })
+          }
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'new-folder' && (
+        <PromptDialog
+          title={dialog.dir ? `在 ${dialog.dir}/ 下新建目录` : '新建目录'}
+          label="目录名"
+          validate={validateName}
+          onSubmit={(v) => mut.mutate(() => foldersApi.create(dialog.dir ? `${dialog.dir}/${v}` : v))}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'rename' && (
+        <PromptDialog
+          title={`重命名：${basename(dialog.path)}`}
+          label="新名称"
+          initial={basename(dialog.path)}
+          validate={(v) => validateName(v) ?? (v.includes('/') ? '不能包含 /' : null)}
+          onSubmit={(v) => {
+            const target = joinParent(dialog.path, dialog.path.endsWith('.md') ? ensureMd(v) : v)
+            if (target !== dialog.path) mut.mutate(() => entriesApi.move(dialog.path, target))
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'move' && (
+        <PromptDialog
+          title={`移动到：${dialog.path}`}
+          label="目标目录（相对路径，空为根目录）"
+          initial={parentPath(dialog.path)}
+          validate={(v) => (v && NAME_BAD.test(v) ? '包含非法字符' : null)}
+          onSubmit={(v) => {
+            const target = v ? `${v}/${basename(dialog.path)}` : basename(dialog.path)
+            if (target !== dialog.path) mut.mutate(() => entriesApi.move(dialog.path, target))
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'delete-entry' && (
+        <ConfirmDialog
+          title="删除 entry"
+          message={`确定删除「${dialog.path}」？可通过该 entry 的历史页恢复。`}
+          danger
+          confirmText="删除"
+          onConfirm={() => mut.mutate(() => entriesApi.remove(dialog.path))}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'delete-dir' && (
+        <ConfirmDialog
+          title="删除目录"
+          message={`确定递归删除目录「${dialog.path}」及其全部内容？`}
+          danger
+          confirmText="递归删除"
+          onConfirm={() => mut.mutate(() => foldersApi.remove(dialog.path, true))}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+function joinParent(path: string, newName: string): string {
+  const p = parentPath(path)
+  return p ? `${p}/${newName}` : newName
+}
