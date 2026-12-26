@@ -10,7 +10,8 @@
 │   ├── pyproject.toml
 │   ├── src/backend/  # Python 包
 │   └── tests/        # 测试
-└── ...
+├── frontend/         # Web 前端（React + TS + Vite，规划中）
+└── doc/              # plan.md（需求）/ design.md（1.0 设计）
 ```
 
 ## 环境要求
