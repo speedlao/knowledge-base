@@ -25,7 +25,13 @@ RUN apt-get update \
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 
-COPY backend/pyproject.toml backend/uv.lock ./
+# 包镜像源（国内直连 pypi 常超时；海外构建可 --build-arg 覆盖为官方源）
+ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
+    UV_DEFAULT_INDEX=${PIP_INDEX_URL} \
+    UV_INDEX_URL=${PIP_INDEX_URL}
+
+COPY backend/pyproject.toml backend/uv.lock backend/README.md ./
 COPY backend/src ./src
 RUN pip install uv && uv pip install --system .
 
