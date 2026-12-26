@@ -27,3 +27,6 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+
+# 本地运行时数据（KB_DATA_DIR / KB_DB 默认位置）
+var/

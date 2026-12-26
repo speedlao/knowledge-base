@@ -1,0 +1,30 @@
+"""全局配置（env 前缀 KB_）。"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="KB_", env_file=".env", extra="ignore")
+
+    data_dir: Path = Path("var/data")          # 单个 git repo 根
+    db_path: Path = Path("var/kb.db")          # SQLite（repo 外）
+    static_dir: Path | None = None             # 前端构建产物目录；为空则不托管 SPA
+
+    session_ttl_days: int = 30
+    cookie_secure: bool = False                # 生产 https 下置 True
+    max_entry_bytes: int = 2 * 1024 * 1024
+    max_tree_nodes: int = 5000
+    max_tree_depth: int = 12
+    search_max_results: int = 200
+    search_max_files: int = 5000
+
+    @property
+    def repo_dir(self) -> Path:
+        return self.data_dir
+
+    @property
+    def users_root(self) -> Path:
+        return self.data_dir / "users"

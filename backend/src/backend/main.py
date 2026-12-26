@@ -1,0 +1,102 @@
+"""应用工厂：lifespan、中间件、异常处理、路由挂载、SPA 静态托管。"""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from .api import admin, auth, entries, folders, history, search, tree
+from .config import Settings
+from .db import Database
+from .errors import ApiError, error_body
+from .services.auth import LoginRateLimiter
+from .services.git import GitError, GitService
+
+log = logging.getLogger("kb")
+
+_MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    git = GitService(settings.repo_dir)
+    db = Database(settings.db_path)
+    limiter = LoginRateLimiter()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        git.acquire_process_lock()
+        await git.ensure_repo()
+        db.create_all()
+        settings.users_root.mkdir(parents=True, exist_ok=True)
+        log.info("Knowledge Base ready (data=%s db=%s)", settings.data_dir, settings.db_path)
+        yield
+        git.release_process_lock()
+
+    app = FastAPI(title="Knowledge Base API", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.db = db
+    app.state.git = git
+    app.state.limiter = limiter
+
+    # CSRF：写方法要求自定义头（跨站表单无法附带）
+    @app.middleware("http")
+    async def csrf_guard(request: Request, call_next):
+        if (
+            request.method in _MUTATING
+            and request.url.path.startswith("/api/")
+            and not request.headers.get("x-kb-client")
+        ):
+            return JSONResponse(status_code=403, content=error_body("missing_client_header", "缺少 X-KB-Client 请求头"))
+        return await call_next(request)
+
+    @app.exception_handler(ApiError)
+    async def api_error_handler(request: Request, exc: ApiError):
+        return JSONResponse(status_code=exc.status, content=error_body(exc.code, exc.message, exc.details))
+
+    @app.exception_handler(GitError)
+    async def git_error_handler(request: Request, exc: GitError):
+        log.exception("git 操作失败")
+        return JSONResponse(status_code=500, content=error_body("git_error", "存储操作失败，请稍后重试"))
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_handler(request: Request, exc: RequestValidationError):
+        return JSONResponse(status_code=422, content=error_body("invalid_request", "请求格式错误", details=exc.errors()[:5]))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exc_handler(request: Request, exc: StarletteHTTPException):
+        if exc.status_code == 404 and request.url.path.startswith("/api/"):
+            return JSONResponse(status_code=404, content=error_body("not_found", "接口不存在"))
+        return JSONResponse(status_code=exc.status_code, content=error_body("http_error", str(exc.detail)))
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok"}
+
+    # 顺序敏感：history 必须先于 entries（/{path:path} 贪婪匹配）
+    app.include_router(auth.router)
+    app.include_router(admin.router)
+    app.include_router(tree.router)
+    app.include_router(search.router)
+    app.include_router(history.router)
+    app.include_router(entries.router)
+    app.include_router(folders.router)
+
+    static_dir: Path | None = settings.static_dir
+    if static_dir is not None and (static_dir / "index.html").is_file():
+        static_root = static_dir.resolve()
+        index = static_root / "index.html"
+
+        @app.get("/{full_path:path}")
+        async def spa(full_path: str):
+            candidate = (static_root / full_path).resolve()
+            if candidate.is_file() and candidate.is_relative_to(static_root):
+                return FileResponse(candidate)
+            return FileResponse(index)
+
+    return app

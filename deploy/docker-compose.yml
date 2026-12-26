@@ -1,0 +1,16 @@
+services:
+  kb:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - kb-data:/var/lib/kb
+    environment:
+      # 生产 https 下设为 true
+      KB_COOKIE_SECURE: "false"
+    restart: unless-stopped
+
+volumes:
+  kb-data:
