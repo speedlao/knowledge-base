@@ -81,6 +81,18 @@ export function MainShell() {
 
   useEffect(() => on(EVT_ENTRY_CAPS, (p) => setCaps(p as EntryCaps)), [])
 
+  // mobile 禁页面级双指缩放（iOS 无视 user-scalable=no，只能拦 gesture* 事件）；
+  // 阅读缩放过载已有自己的 A−/A+，浏览器级缩放只会误触破坏布局
+  useEffect(() => {
+    if (!isMob) return
+    const block = (e: Event) => e.preventDefault()
+    const gestures = ['gesturestart', 'gesturechange', 'gestureend'] as const
+    for (const g of gestures) document.addEventListener(g, block)
+    return () => {
+      for (const g of gestures) document.removeEventListener(g, block)
+    }
+  }, [isMob])
+
   // 树拖拽调宽（desktop）
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
