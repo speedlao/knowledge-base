@@ -4,7 +4,7 @@ import { render } from '@testing-library/react'
 import { MarkdownView } from './MarkdownView'
 
 describe('MarkdownView sanitize', () => {
-  it('raw HTML 被跳过：script/img/onerror 均不出现', () => {
+  it('raw HTML 白名单渲染：br/文本段落放行，script/事件属性剔除', () => {
     const source = [
       '<script>window.hacked=true</script>',
       '',
@@ -12,18 +12,20 @@ describe('MarkdownView sanitize', () => {
       '',
       '<p onclick="steal()">危险段落</p>',
       '',
-      '正文安全文字',
+      '第一行<br>第二行',
     ].join('\n')
 
     const { container } = render(<MarkdownView content={source} />)
     const html = container.innerHTML
+    // XSS 核心防线：脚本、事件属性、危险协议必须剔除
     expect(html).not.toContain('<script')
-    expect(html).not.toContain('<img')
     expect(html).not.toContain('onerror')
     expect(html).not.toContain('onclick')
-    // react-markdown skipHtml：raw HTML 段落整体不渲染，但普通文本正常
-    expect(html).not.toContain('危险段落')
-    expect(html).toContain('正文安全文字')
+    expect(html).not.toContain('javascript:')
+    // 白名单内容放行（与 md 原生语法等价的呈现，无新增攻击面）
+    expect(container.querySelector('br')).toBeTruthy()
+    expect(html).toContain('危险段落')
+    expect(html).toContain('第一行')
   })
 
   it('javascript: URI 被过滤，普通链接保留并加 noopener', () => {
