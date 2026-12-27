@@ -229,7 +229,7 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
           title="最近删除"
           aria-label="最近删除"
         >
-          <IconTrash width={16} height={16} />
+          <IconTrash width={17} height={17} />
         </Link>
       </div>
       <div
