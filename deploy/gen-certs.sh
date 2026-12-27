@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 局域网自签证书：为 iOS「添加到主屏幕」（PWA 安装要求 HTTPS）
-# 用法: ./gen-certs.sh [host-or-ip]    默认 192.168.1.18
+# 用法: ./gen-certs.sh <host-or-ip>    （本机对外 IP 或域名，写入证书 SAN）
 # CA 十年有效；服务器证书 820 天（iOS 上限），过期重跑本脚本即可
 set -euo pipefail
-HOST="${1:-192.168.1.18}"
+HOST="${1:?用法: ./gen-certs.sh <host-or-ip>   （本机 IP 或域名，作为证书 SAN）}"
 cd "$(dirname "$0")"
 mkdir -p certs
 

@@ -91,18 +91,18 @@ iOS 要求 HTTPS 才能以独立 web app 安装，局域网用自带自签证书
 
 ```bash
 cd deploy
-./gen-certs.sh 192.168.1.18   # 生成 certs/（CA 十年、服务器证书 820 天，过期重跑）
+./gen-certs.sh <服务器IP或域名>   # 生成 certs/（CA 十年、服务器证书 820 天，过期重跑）
 docker compose up -d
 ```
 
 iPhone（与服务器同一 Wi-Fi）三步：
 
-1. Safari 打开 `http://192.168.1.18:8080/kb-root-ca.crt` → 下载描述文件 →
+1. Safari 打开 `http://<服务器IP或域名>:8080/kb-root-ca.crt` → 下载描述文件 →
    设置 → 通用 → VPN 与设备管理 → 安装该描述文件
 2. 设置 → 通用 → 关于本机 → 证书信任设置 → 开启「Knowledge Base LAN CA」完全信任
-3. Safari 打开 `https://192.168.1.18:8443` → 分享 → **添加到主屏幕**
+3. Safari 打开 `https://<服务器IP或域名>:8443` → 分享 → **添加到主屏幕**
 
-主屏幕图标以独立 App 运行（无浏览器栏、可离线阅读）。桌面继续用 `http://192.168.1.18:8000`。
+主屏幕图标以独立 App 运行（无浏览器栏、可离线阅读）。桌面继续用 `http://<服务器IP或域名>:8000`。
 
 ## 备份与恢复
 

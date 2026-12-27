@@ -13,8 +13,10 @@
 ### 1. 取代码（用 git，别复制文件夹）
 
 ```bash
-# 从源服务器直接 clone（带历史与 tag）；有远端仓库则 clone 远端
-git clone speed@192.168.1.18:/home/speed/dev/knowledge-base && cd knowledge-base && git checkout v1.0.0
+# 推荐：从 GitHub 仓库 clone（带历史与 tag）
+git clone git@github.com:<你的GitHub用户名>/knowledge-base.git && cd knowledge-base && git checkout v1.0.0
+# 或：从源服务器直接 clone
+git clone <用户>@<源服务器IP>:/<路径>/knowledge-base && cd knowledge-base && git checkout v1.0.0
 ```
 
 ### 2. 基础镜像（国内网络走镜像源预拉 retag）
