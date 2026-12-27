@@ -59,8 +59,13 @@ export function setUnauthorizedHandler(h: UnauthorizedHandler | null): void {
   onUnauthorized = h
 }
 
+/** web_root（后端 KB_ROOT_PATH）子路径部署时的 base 前缀，由后端在 index.html 注入 */
+export function kbBase(): string {
+  return (globalThis as unknown as { __KB_BASE__?: string }).__KB_BASE__ ?? ''
+}
+
 function buildUrl(path: string, query?: RequestOptions['query']): string {
-  let url = `/api${path}`
+  let url = `${kbBase()}/api${path}`
   if (query) {
     const usp = new URLSearchParams()
     for (const [k, v] of Object.entries(query)) {

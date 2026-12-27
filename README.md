@@ -55,6 +55,34 @@ docker compose exec kb kb create-user --username admin --admin
 数据持久化在命名卷 `kb-data`（`/var/lib/kb`：git repo + SQLite）。数据目录本身就是一个
 标准 git repo，可直接 `git log / git diff` 审计与恢复。
 
+### 子路径部署（nginx 代理后）
+
+需要挂在域名下的子路径（如 `https://example.com/kb/`）时，给后端指定 web_root：
+
+```yaml
+# docker-compose.yml
+environment:
+  KB_ROOT_PATH: "/kb"     # 校验：/seg[/seg…]，拒绝 '..'、隐藏段、双斜杠
+```
+
+nginx **原样转发、不要剥离前缀**（`proxy_pass` 不带 URI 部分，后端自行剥离）：
+
+```nginx
+location /kb {
+    proxy_pass http://127.0.0.1:8000;      # 无尾斜杠 = 保留 /kb 前缀
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    client_max_body_size 600m;              # 备份导入上传上限
+}
+```
+
+机制：前端以相对路径构建（vite `base: './'`），后端在 index.html 注入
+`<base href="/kb/">` 与 `window.__KB_BASE__`；前端路由 basename 与 `/api` 前缀
+随之适配（不带前缀的 `/api/...` 亦仍可达，方便容器内探活）。
+**限制**：子路径模式下 Service Worker 不注册（离线缓存清单为构建期根路径），
+「添加到主屏幕」请走根路径部署。
+
 ### iPhone 安装为 App（PWA）
 
 iOS 要求 HTTPS 才能以独立 web app 安装，局域网用自带自签证书：

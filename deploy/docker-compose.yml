@@ -10,6 +10,8 @@ services:
     environment:
       # 生产 https 下设为 true
       KB_COOKIE_SECURE: "false"
+      # 部署在 nginx 子路径代理后时启用（nginx 原样转发 /kb/...，见 README）：
+      # KB_ROOT_PATH: "/kb"
     restart: unless-stopped
 
   # PWA / iOS web app：HTTPS 入口（先 ./gen-certs.sh 生成 certs/）

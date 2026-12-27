@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api import admin, auth, backup, deleted, entries, folders, history, search, tree
@@ -119,9 +119,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(backup.router)
 
     static_dir: Path | None = settings.static_dir
+    root = settings.root_path
+
+    # 子路径部署：nginx 原样转发 /kb/... 时由这里剥离前缀（proxy_pass 不带尾斜杠）
+    if root:
+        @app.middleware("http")
+        async def strip_root(request: Request, call_next):  # type: ignore[no-untyped-def]
+            p = request.scope.get("path", "")
+            if p == root or p.startswith(root + "/"):
+                request.scope["path"] = p[len(root):] or "/"
+            return await call_next(request)
+
     if static_dir is not None and (static_dir / "index.html").is_file():
         static_root = static_dir.resolve()
         index = static_root / "index.html"
+
+        def _render_index() -> HTMLResponse:
+            # 注入 <base href>：vite base 为相对路径，资源/深链刷新全靠它解析；
+            # 子路径模式同时注入 __KB_BASE__（router basename 与 /api 前缀）并改写 manifest 链接
+            html = index.read_text(encoding="utf-8")
+            inject = f'<base href="{root}/">'
+            if root:
+                html = html.replace('href="/manifest.webmanifest"', f'href="{root}/manifest.webmanifest"')
+                inject += f'<script>window.__KB_BASE__="{root}";</script>'
+            else:
+                inject += '<script>window.__KB_BASE__="";</script>'
+            html = html.replace("<head>", "<head>" + inject, 1)
+            return HTMLResponse(html)
 
         @app.get("/{full_path:path}")
         async def spa(full_path: str):
@@ -130,6 +154,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             candidate = (static_root / full_path).resolve()
             if candidate.is_file() and candidate.is_relative_to(static_root):
                 return FileResponse(candidate)
-            return FileResponse(index)
+            return _render_index()
 
     return app

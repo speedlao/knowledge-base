@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // 相对资源路径：由后端注入的 <base href> 统一解析（web_root 子路径部署的关键）
+  base: './',
   plugins: [
     react(),
     tailwindcss(),

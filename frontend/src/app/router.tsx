@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { kbBase } from '../shared/api/client'
 import { LoginPage } from '../features/auth/LoginPage'
 import { MainShell } from './MainShell'
 import { EntryArea } from '../features/entry/EntryPane'
@@ -9,7 +10,7 @@ import { AdminPage } from '../features/admin/UsersPage'
 
 export function AppRouter() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={kbBase() || '/'}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route element={<MainShell />}>
