@@ -41,9 +41,18 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [dialog, setDialog] = useState<DialogState>(null)
   const longPress = useRef<number | null>(null)
-  // 最近交互的目录：新条目默认创建于「当前选中目录」而非根目录
-  const lastTouchedDir = useRef('')
-  const defaultDir = () => (activePath ? parentPath(activePath) : lastTouchedDir.current)
+  // 当前选中（高亮）：目录直接选中；文件隐式代表其所属目录；null = 未选中（即根）
+  const [selected, setSelected] = useState<{ path: string; isDir: boolean } | null>(null)
+  const defaultDir = () => (!selected ? '' : selected.isDir ? selected.path : parentPath(selected.path))
+
+  // 外部打开条目（搜索/面包屑/新建等）→ 选中跟随；树内点击空白取消选中不改 activePath，故不被覆盖
+  const prevActive = useRef(activePath)
+  useEffect(() => {
+    if (activePath !== prevActive.current) {
+      prevActive.current = activePath
+      setSelected(activePath ? { path: activePath, isDir: false } : null)
+    }
+  }, [activePath])
 
   const tree = useQuery({ queryKey: ['tree'], queryFn: treeApi.get })
 
@@ -64,7 +73,6 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
   })
 
   const toggle = (p: string) => {
-    lastTouchedDir.current = p
     setExpanded((s) => {
       const n = new Set(s)
       if (n.has(p)) n.delete(p)
@@ -106,7 +114,7 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
             { label: '移动到…', onClick: () => setDialog({ kind: 'move', path: node.path, isDir: true }) },
             { label: '删除目录', danger: true, onClick: () => setDialog({ kind: 'delete-dir', path: node.path }) },
           ]
-    if (node.type === 'dir') lastTouchedDir.current = node.path
+    setSelected({ path: node.path, isDir: node.type === 'dir' })
     setMenu({ x: e.clientX, y: e.clientY, items })
   }
 
@@ -120,12 +128,27 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
         <div
           className={
             'flex cursor-pointer select-none items-center gap-1 rounded py-1.5 pr-2 text-sm ' +
-            (activePath === node.path
-              ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200'
-              : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')
+            (selected?.path === node.path
+              ? 'bg-indigo-600 text-white'
+              : activePath === node.path
+                ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200'
+                : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')
           }
           style={{ paddingLeft: 8 + depth * 14 }}
-          onClick={() => (node.type === 'dir' ? toggle(node.path) : onOpen(node.path))}
+          onClick={() => {
+            if (node.type === 'dir') {
+              // 首次点击 = 选中并展开；对已选中目录再点击 = 折叠/展开切换
+              if (selected?.path !== node.path) {
+                setSelected({ path: node.path, isDir: true })
+                setExpanded((s) => (s.has(node.path) ? s : new Set(s).add(node.path)))
+              } else {
+                toggle(node.path)
+              }
+            } else {
+              setSelected({ path: node.path, isDir: false })
+              onOpen(node.path)
+            }
+          }}
           onContextMenu={(e) => {
             e.preventDefault()
             openMenu(e, node)
@@ -169,7 +192,13 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
           ⟳
         </Button>
       </div>
-      <div className="kb-scroll min-h-0 flex-1 overflow-auto px-1.5 py-1">
+      <div
+        className="kb-scroll min-h-0 flex-1 overflow-auto px-1.5 py-1"
+        onClick={(e) => {
+          // 点击树内空白 = 取消选中（回到根）；不影响正在打开的条目
+          if (e.target === e.currentTarget) setSelected(null)
+        }}
+      >
         {tree.isPending && (
           <div className="p-4">
             <Spinner />
