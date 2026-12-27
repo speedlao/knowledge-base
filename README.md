@@ -44,6 +44,8 @@ cd frontend && pnpm test
 
 ## 部署
 
+> 完整的新服务器部署、数据迁移、升级回滚与运维手册见 [deploy/README.md](deploy/README.md)。
+
 ```bash
 cd deploy
 docker compose up --build -d
