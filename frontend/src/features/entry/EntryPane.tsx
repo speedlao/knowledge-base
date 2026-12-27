@@ -304,7 +304,7 @@ export function EntryArea() {
       <div className="flex-1" />
       <button
         onClick={() => navigate(`/h/${encodeURIComponent(path)}`)}
-        className="kb-touch flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
+        className="kb-touch flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
       >
         <Icon name="history" size={14} />
         历史
