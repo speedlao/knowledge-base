@@ -47,3 +47,55 @@ export function Icon({
     </svg>
   )
 }
+
+/* ── 命名图标（顶栏等主视觉，统一 lucide 风格线性语言）── */
+
+function Named({ children, ...props }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      {...props}
+    >
+      {children}
+    </svg>
+  )
+}
+
+export const IconListTree = (p: SVGProps<SVGSVGElement>) => (
+  <Named {...p}>
+    <path d="M21 6H9" />
+    <path d="M21 12H9" />
+    <path d="M21 18H9" />
+    <path d="M3 6h4v4" />
+    <path d="M7 12v6" />
+    <path d="M3 18h4" />
+  </Named>
+)
+
+export const IconSearch = (p: SVGProps<SVGSVGElement>) => <Named {...p}><path d={paths.search} /></Named>
+
+export const IconMoon = (p: SVGProps<SVGSVGElement>) => <Named {...p}><path d={paths.moon} /></Named>
+
+export const IconSun = (p: SVGProps<SVGSVGElement>) => <Named {...p}><path d={paths.sun} /></Named>
+
+export const IconUser = (p: SVGProps<SVGSVGElement>) => <Named {...p}><path d={paths.user} /></Named>
+
+export const IconClock = (p: SVGProps<SVGSVGElement>) => <Named {...p}><path d={paths.history} /></Named>
+
+export const IconChevronLeft = (p: SVGProps<SVGSVGElement>) => <Named {...p}><path d={paths.back} /></Named>
+
+export const IconMore = (p: SVGProps<SVGSVGElement>) => (
+  <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
+    <circle cx="5" cy="12" r="1.7" />
+    <circle cx="12" cy="12" r="1.7" />
+    <circle cx="19" cy="12" r="1.7" />
+  </svg>
+)

@@ -7,8 +7,57 @@ import { useTheme } from './theme'
 import { TreePanel } from '../features/tree/TreePanel'
 import { joinPath, splitPath } from '../shared/lib/paths'
 import { EVT_ENTRY_CAPS, EVT_TOGGLE_MODE, emit, on, type EntryCaps } from '../shared/lib/bus'
+import {
+  IconChevronLeft,
+  IconClock,
+  IconListTree,
+  IconMoon,
+  IconMore,
+  IconSearch,
+  IconSun,
+  IconUser,
+} from '../shared/ui/icons'
 
 const TREE_W_KEY = 'kb:treew'
+
+function useIsMobile(): boolean {
+  const [m, setM] = useState(() => window.matchMedia('(max-width: 767px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const fn = (e: MediaQueryListEvent) => setM(e.matches)
+    mq.addEventListener('change', fn)
+    return () => mq.removeEventListener('change', fn)
+  }, [])
+  return m
+}
+
+/** 查看/编辑分段按钮（桌面与移动顶栏共用） */
+function ModeToggle({ mode, caps, disabledEditTitle }: { mode: 'view' | 'edit'; caps: EntryCaps; disabledEditTitle?: string }) {
+  return (
+    <div className="flex shrink-0 overflow-hidden rounded-lg border border-zinc-300 text-xs dark:border-zinc-600">
+      <button
+        className={'px-2.5 py-1.5 ' + (mode === 'view' ? 'bg-indigo-600 text-white' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')}
+        disabled={mode === 'edit' && caps.saving}
+        title={mode === 'edit' && caps.saving ? '正在保存…' : '查看'}
+        onClick={() => {
+          if (mode !== 'view') emit(EVT_TOGGLE_MODE)
+        }}
+      >
+        查看
+      </button>
+      <button
+        className={'px-2.5 py-1.5 ' + (mode === 'edit' ? 'bg-indigo-600 text-white' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')}
+        disabled={mode === 'view' && (!caps.canEdit || caps.saving)}
+        title={mode === 'view' && !caps.canEdit ? (disabledEditTitle ?? '内容尚未加载完成') : '编辑'}
+        onClick={() => {
+          if (mode !== 'edit') emit(EVT_TOGGLE_MODE)
+        }}
+      >
+        编辑
+      </button>
+    </div>
+  )
+}
 
 export function MainShell() {
   const { user, loading, logout, loggedOut } = useAuth()
@@ -16,13 +65,14 @@ export function MainShell() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { isDark, cycle } = useTheme()
+  const isMob = useIsMobile()
 
   const activePath = location.pathname === '/' ? searchParams.get('path') : null
   const mode = searchParams.get('mode') === 'edit' ? 'edit' : 'view'
 
   const [treeCollapsed, setTreeCollapsed] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const [userMenu, setUserMenu] = useState(false)
+  const [moreMenu, setMoreMenu] = useState(false)
   const [treeW, setTreeW] = useState(() => Number(localStorage.getItem(TREE_W_KEY)) || 260)
   const draggingRef = useRef(false)
   const [caps, setCaps] = useState<EntryCaps>({ hasPath: false, canEdit: false, saving: false, mode: 'view' })
@@ -59,10 +109,20 @@ export function MainShell() {
   }
   if (!user) return null // useAuth 已处理跳转
 
-  const openEntry = (p: string, m: 'view' | 'edit' = 'view') => {
-    setSearchParams({ path: p, mode: m })
-    setDrawerOpen(false)
-  }
+  const atHome = location.pathname === '/'
+  const onEntry = atHome && !!activePath
+  const routeTitle = !atHome
+    ? location.pathname === '/admin/users'
+      ? '系统管理'
+      : location.pathname === '/search'
+        ? '搜索'
+        : location.pathname.startsWith('/h/')
+          ? '版本历史'
+          : null
+    : null
+  const entryName = activePath ? splitPath(activePath).at(-1) ?? activePath : null
+
+  const openEntry = (p: string, m: 'view' | 'edit' = 'view') => setSearchParams({ path: p, mode: m })
 
   const segments = activePath ? splitPath(activePath) : []
 
@@ -102,196 +162,231 @@ export function MainShell() {
       onOpen={(p) => openEntry(p, 'view')}
       onOpenEdit={(p) => openEntry(p, 'edit')}
       onReopen={(p) => openEntry(p, mode)}
-      onOpenHistory={(p) => {
-        setDrawerOpen(false)
-        navigate(`/h/${encodeURIComponent(p)}`)
-      }}
+      onOpenHistory={(p) => navigate(`/h/${encodeURIComponent(p)}`)}
     />
+  )
+
+  const iconBtn = 'kb-touch rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+
+  /** mobile「更多」菜单：收纳低频操作，保证顶栏最多 4 个元素 */
+  const moreDropdown = (
+    <div className="relative">
+      <button className={iconBtn} onClick={() => setMoreMenu((v) => !v)} aria-label="更多操作">
+        <IconMore />
+      </button>
+      <Dropdown open={moreMenu} onClose={() => setMoreMenu(false)}>
+        <div className="border-b border-zinc-200 px-3.5 py-2 text-xs text-zinc-500 dark:border-zinc-700">
+          {user.username} {user.is_admin && '（管理员）'}
+        </div>
+        {onEntry && activePath && (
+          <Link
+            to={`/h/${encodeURIComponent(activePath)}`}
+            className="block px-3.5 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
+            onClick={() => setMoreMenu(false)}
+          >
+            版本历史
+          </Link>
+        )}
+        {!atHome && location.pathname !== '/search' && (
+          <Link
+            to="/search"
+            className="block px-3.5 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
+            onClick={() => setMoreMenu(false)}
+          >
+            搜索
+          </Link>
+        )}
+        <button
+          className="block w-full px-3.5 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
+          onClick={() => {
+            setMoreMenu(false)
+            cycle()
+          }}
+        >
+          {isDark ? '浅色模式' : '深色模式'}
+        </button>
+        {user.is_admin && (
+          <Link
+            to="/admin/users"
+            className="block px-3.5 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
+            onClick={() => setMoreMenu(false)}
+          >
+            系统管理
+          </Link>
+        )}
+        <button
+          className="block w-full px-3.5 py-2 text-left text-sm text-rose-600 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+          onClick={() => {
+            setMoreMenu(false)
+            void logout()
+          }}
+        >
+          登出
+        </button>
+      </Dropdown>
+    </div>
+  )
+
+  const backBtn = (to: number | string) => (
+    <button className={iconBtn + ' -ml-1'} onClick={() => navigate(to as never)} aria-label="返回">
+      <IconChevronLeft />
+    </button>
   )
 
   return (
     <div className="flex h-full flex-col">
       {/* 顶栏 */}
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-zinc-200 px-3 dark:border-zinc-800">
-        <button
-          className="kb-touch rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          onClick={() => {
-            if (isMobile()) setDrawerOpen((v) => !v)
-            else setTreeCollapsed((v) => !v)
-          }}
-          aria-label="切换目录树"
-        >
-          {/* list-tree：右侧层级横线 = 目录树结构本身 */}
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M21 6H9" />
-            <path d="M21 12H9" />
-            <path d="M21 18H9" />
-            <path d="M3 6h4v4" />
-            <path d="M7 12v6" />
-            <path d="M3 18h4" />
-          </svg>
-        </button>
-        <Link to="/" className="mr-1 hidden font-bold sm:block" title="Knowledge Base">
-          KB
-        </Link>
-        <div className="min-w-0 flex-1">{breadcrumb}</div>
-        <form
-          className="hidden md:block"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const q = (new FormData(e.currentTarget).get('q') as string)?.trim()
-            if (q) navigate(`/search?q=${encodeURIComponent(q)}`)
-          }}
-        >
-          <input
-            name="q"
-            placeholder="搜索… (回车)"
-            className="w-44 rounded-lg border border-zinc-300 bg-transparent px-3 py-1.5 text-sm outline-none focus:w-60 focus:border-indigo-500 dark:border-zinc-600"
-          />
-        </form>
-        {location.pathname === '/' && activePath && (
-          <div className="flex overflow-hidden rounded-lg border border-zinc-300 text-xs dark:border-zinc-600">
+      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-zinc-200 px-3 dark:border-zinc-800 sm:gap-2">
+        {isMob ? (
+          /* ── mobile：双屏 app 模型，顶栏至多「导航 + 标题 + 1~2 操作」── */
+          <>
+            {onEntry ? (
+              <>
+                <button
+                  className={iconBtn + ' -ml-1'}
+                  onClick={() => setSearchParams({})}
+                  aria-label="返回目录"
+                >
+                  <IconChevronLeft />
+                </button>
+                <span className="min-w-0 truncate text-sm font-medium text-zinc-800 dark:text-zinc-100">
+                  {entryName}
+                </span>
+                <div className="min-w-0 flex-1" />
+                <ModeToggle mode={mode} caps={caps} />
+              </>
+            ) : (
+              <>
+                {routeTitle && !atHome ? (
+                  backBtn(-1)
+                ) : null}
+                {routeTitle ? (
+                  <>
+                    <span className="min-w-0 truncate text-sm font-medium">{routeTitle}</span>
+                    <div className="min-w-0 flex-1" />
+                  </>
+                ) : (
+                  <>
+                    <Link to="/" className="flex items-center gap-2" title="Knowledge Base">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-600 text-[11px] font-bold text-white">
+                        KB
+                      </span>
+                      <span className="text-[15px] font-semibold">Knowledge Base</span>
+                    </Link>
+                    <div className="min-w-0 flex-1" />
+                    <Link to="/search" className={iconBtn + ' -mr-1'} aria-label="搜索">
+                      <IconSearch />
+                    </Link>
+                  </>
+                )}
+              </>
+            )}
+            {moreDropdown}
+          </>
+        ) : (
+          /* ── desktop：完整顶栏（原布局）── */
+          <>
             <button
-              className={
-                'px-2.5 py-1.5 ' + (mode === 'view' ? 'bg-indigo-600 text-white' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')
-              }
-              disabled={mode === 'edit' && caps.saving}
-              title={mode === 'edit' && caps.saving ? '正在保存…' : mode === 'edit' ? '保存未保存内容后查看' : '查看'}
-              onClick={() => {
-                // 经内容区处理：编辑 → 查看前必须先落盘（EntryArea 负责）
-                if (mode !== 'view') emit(EVT_TOGGLE_MODE)
+              className={iconBtn}
+              onClick={() => setTreeCollapsed((v) => !v)}
+              aria-label="切换目录树"
+            >
+              <IconListTree />
+            </button>
+            <Link to="/" className="mr-1 font-bold" title="Knowledge Base">
+              KB
+            </Link>
+            <div className="min-w-0 flex-1">{breadcrumb}</div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const q = (new FormData(e.currentTarget).get('q') as string)?.trim()
+                if (q) navigate(`/search?q=${encodeURIComponent(q)}`)
               }}
             >
-              查看
-            </button>
-            <button
-              className={
-                'px-2.5 py-1.5 ' + (mode === 'edit' ? 'bg-indigo-600 text-white' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')
-              }
-              disabled={mode === 'view' && (!caps.canEdit || caps.saving)}
-              title={mode === 'view' && !caps.canEdit ? '内容尚未加载完成' : '编辑'}
-              onClick={() => {
-                if (mode !== 'edit') emit(EVT_TOGGLE_MODE)
-              }}
-            >
-              编辑
-            </button>
-          </div>
-        )}
-        {location.pathname === '/' && activePath && (
-          <Link
-            to={`/h/${encodeURIComponent(activePath)}`}
-            className="kb-touch rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            title="版本历史"
-          >
-            🕘
-          </Link>
-        )}
-        <button
-          className="kb-touch rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          onClick={cycle}
-          title="切换主题"
-          aria-label="切换主题"
-        >
-          {isDark ? '🌙' : '☀️'}
-        </button>
-        <div className="relative">
-          <button
-            className="kb-touch flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            onClick={() => setUserMenu((v) => !v)}
-          >
-            👤 <span className="hidden max-w-24 truncate sm:block">{user.username}</span>
-          </button>
-          <Dropdown open={userMenu} onClose={() => setUserMenu(false)}>
-            <div className="border-b border-zinc-200 px-3.5 py-2 text-xs text-zinc-500 dark:border-zinc-700">
-              {user.username} {user.is_admin && '（管理员）'}
-            </div>
-            {user.is_admin && (
-              <Link
-                to="/admin/users"
-                className="block px-3.5 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
-                onClick={() => setUserMenu(false)}
-              >
-                系统管理
+              <input
+                name="q"
+                placeholder="搜索… (回车)"
+                className="w-44 rounded-lg border border-zinc-300 bg-transparent px-3 py-1.5 text-sm outline-none focus:w-60 focus:border-indigo-500 dark:border-zinc-600"
+              />
+            </form>
+            {onEntry && <ModeToggle mode={mode} caps={caps} />}
+            {onEntry && activePath && (
+              <Link to={`/h/${encodeURIComponent(activePath)}`} className={iconBtn} title="版本历史">
+                <IconClock />
               </Link>
             )}
-            <Link
-              to="/search"
-              className="block px-3.5 py-2 text-sm hover:bg-zinc-100 md:hidden dark:hover:bg-zinc-700"
-              onClick={() => setUserMenu(false)}
-            >
-              搜索
-            </Link>
-            <button
-              className="block w-full px-3.5 py-2 text-left text-sm text-rose-600 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-              onClick={() => {
-                setUserMenu(false)
-                void logout()
-              }}
-            >
-              登出
+            <button className={iconBtn} onClick={cycle} title="切换主题" aria-label="切换主题">
+              {isDark ? <IconMoon /> : <IconSun />}
             </button>
-          </Dropdown>
-        </div>
+            <div className="relative">
+              <button
+                className="kb-touch flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                onClick={() => setUserMenu((v) => !v)}
+              >
+                <IconUser /> <span className="max-w-24 truncate">{user.username}</span>
+              </button>
+              <Dropdown open={userMenu} onClose={() => setUserMenu(false)}>
+                <div className="border-b border-zinc-200 px-3.5 py-2 text-xs text-zinc-500 dark:border-zinc-700">
+                  {user.username} {user.is_admin && '（管理员）'}
+                </div>
+                {user.is_admin && (
+                  <Link
+                    to="/admin/users"
+                    className="block px-3.5 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
+                    onClick={() => setUserMenu(false)}
+                  >
+                    系统管理
+                  </Link>
+                )}
+                <button
+                  className="block w-full px-3.5 py-2 text-left text-sm text-rose-600 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+                  onClick={() => {
+                    setUserMenu(false)
+                    void logout()
+                  }}
+                >
+                  登出
+                </button>
+              </Dropdown>
+            </div>
+          </>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* desktop 树 */}
-        <aside
-          className="hidden shrink-0 border-r border-zinc-200 md:block dark:border-zinc-800"
-          style={{ width: treeCollapsed ? 0 : treeW, display: treeCollapsed ? 'none' : 'block' }}
-        >
-          {tree}
-        </aside>
-        {!treeCollapsed && (
-          <div
-            className="hidden w-1 cursor-col-resize bg-transparent hover:bg-indigo-400 md:block"
-            onPointerDown={() => {
-              draggingRef.current = true
-            }}
-          />
-        )}
-
-        {/* mobile 抽屉 */}
-        {drawerOpen && (
-          <div className="fixed inset-0 z-[85] md:hidden" role="dialog" aria-label="目录树">
-            <div className="absolute inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
-            <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-2xl dark:bg-zinc-900">
-              <TreePanel
-                activePath={activePath}
-                onOpen={(p) => openEntry(p, 'view')}
-                onOpenEdit={(p) => openEntry(p, 'edit')}
-                onReopen={(p) => {
-                  setDrawerOpen(false)
-                  openEntry(p, mode)
-                }}
-                onOpenHistory={(p) => {
-                  setDrawerOpen(false)
-                  navigate(`/h/${encodeURIComponent(p)}`)
+        {isMob ? (
+          /* mobile：目录即首页（全屏），打开条目则整屏切换，无遮罩抽屉 */
+          atHome && !activePath ? (
+            <div className="flex min-w-0 flex-1 flex-col">{tree}</div>
+          ) : (
+            <main className="kb-scroll min-w-0 flex-1 overflow-auto pb-[env(safe-area-inset-bottom)]">
+              <Outlet />
+            </main>
+          )
+        ) : (
+          <>
+            {/* desktop 树 */}
+            <aside
+              className="hidden shrink-0 border-r border-zinc-200 md:block dark:border-zinc-800"
+              style={{ width: treeCollapsed ? 0 : treeW, display: treeCollapsed ? 'none' : 'block' }}
+            >
+              {tree}
+            </aside>
+            {!treeCollapsed && (
+              <div
+                className="hidden w-1 cursor-col-resize bg-transparent hover:bg-indigo-400 md:block"
+                onPointerDown={() => {
+                  draggingRef.current = true
                 }}
               />
-            </div>
-          </div>
+            )}
+            <main className="kb-scroll min-w-0 flex-1 overflow-auto">
+              <Outlet />
+            </main>
+          </>
         )}
-
-        <main className="kb-scroll min-w-0 flex-1 overflow-auto">
-          <Outlet />
-        </main>
       </div>
     </div>
   )
-}
-
-function isMobile(): boolean {
-  return window.matchMedia('(max-width: 767px)').matches
 }
