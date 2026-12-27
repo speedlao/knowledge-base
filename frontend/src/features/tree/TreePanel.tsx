@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { entriesApi, foldersApi, treeApi } from '../../shared/api/api'
 import type { TreeStat } from '../../shared/api/types'
-import { caselessCompare, ensureMd, parentPath, basename } from '../../shared/lib/paths'
+import { caselessCompare, ensureMd, parentPath, basename, displayBase } from '../../shared/lib/paths'
 import { ContextMenu, type MenuState } from '../../shared/ui/Menu'
 import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
 import { IconRefresh, IconTrash } from '../../shared/ui/icons'
@@ -199,7 +199,7 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
           <span className="w-4 shrink-0 text-center text-xs opacity-60">
             {node.type === 'dir' ? (expanded.has(node.path) ? '▾' : '▸') : '📄'}
           </span>
-          <span className="truncate">{node.name}</span>
+          <span className="truncate">{node.type === 'dir' ? node.name : displayBase(node.path)}</span>
         </div>
         {node.type === 'dir' && expanded.has(node.path) && renderNodes(node.children, depth + 1)}
       </div>
@@ -282,9 +282,9 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
       )}
       {dialog?.kind === 'rename' && (
         <PromptDialog
-          title={`重命名：${basename(dialog.path)}`}
+          title={`重命名：${displayBase(dialog.path)}`}
           label="新名称"
-          initial={basename(dialog.path)}
+          initial={displayBase(dialog.path)}
           validate={(v) => validateName(v) ?? (v.includes('/') ? '不能包含 /' : null)}
           onSubmit={(v) => {
             performMove(dialog.path, joinParent(dialog.path, dialog.path.endsWith('.md') ? ensureMd(v) : v))

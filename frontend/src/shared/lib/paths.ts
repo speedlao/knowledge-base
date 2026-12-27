@@ -21,6 +21,11 @@ export function basename(p: string): string {
   return segs[segs.length - 1] ?? ''
 }
 
+/** 面向用户的展示名：条目隐藏 .md 后缀（服务端 PathGuard 保证仅条目可带 .md） */
+export function displayBase(p: string): string {
+  return basename(p).replace(/\.md$/i, '')
+}
+
 export function ensureMd(name: string): string {
   return name.toLowerCase().endsWith('.md') ? name : `${name}.md`
 }
