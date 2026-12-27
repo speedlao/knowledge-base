@@ -14,19 +14,5 @@ services:
       # KB_ROOT_PATH: "/kb"
     restart: unless-stopped
 
-  # PWA / iOS web app：HTTPS 入口（先 ./gen-certs.sh 生成 certs/）
-  # https://<host>:8443 → 安装 web app；http://<host>:8080/kb-root-ca.crt → iPhone 下载信任 CA
-  kb-tls:
-    image: nginx:1.27-alpine
-    depends_on:
-      - kb
-    ports:
-      - "8443:8443"
-      - "8080:8080"
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./certs:/certs:ro
-    restart: unless-stopped
-
 volumes:
   kb-data:

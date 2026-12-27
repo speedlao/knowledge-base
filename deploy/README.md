@@ -6,7 +6,7 @@
 ## 前置条件
 
 - Docker（带 compose v2）；主机其余零依赖
-- 想好对外地址：IP 或域名（用于证书 SAN 与 iPhone 访问）
+- 对外访问（域名、HTTPS）由你已有的 nginx 等反向代理服务承担；本项目只暴露 http
 
 ## 首次部署
 
@@ -29,19 +29,11 @@ done
 
 （或给 `/etc/docker/daemon.json` 配 `registry-mirrors` 后跳过。）
 
-### 3. 证书（`certs/` 不进 git，每台机器生成）
-
-```bash
-cd deploy
-./gen-certs.sh <本机IP或域名>      # CA 十年、服务器证书 820 天（iOS 上限），过期重跑
-```
-
-### 4. 启动 + 自检
+### 3. 启动 + 自检
 
 ```bash
 docker compose up -d --build
 curl -s http://127.0.0.1:8000/api/health          # {"status":"ok"}
-curl -sk https://127.0.0.1:8443/api/health        # TLS 入口
 ```
 
 创建第一个用户（容器内 CLI）：
@@ -70,9 +62,8 @@ docker compose exec kb kb user create admin --admin
 
 | 入口 | 用途 |
 | --- | --- |
-| `http://<host>:8000` | 桌面日常（http，无证书警告） |
-| `https://<host>:8443` | iPhone / PWA（需先安装信任 CA，见根 README） |
-| `http://<host>:8080/kb-root-ca.crt` | iPhone 下载 CA 描述文件 |
+| `http://<host>:8000` | 日常访问（桌面） |
+| 你的反向代理 → `:8000` | 对外 HTTPS（域名、证书、iPhone PWA 安装，参考配置见根 README） |
 
 子路径反向代理部署（`https://域名/kb/`）见根 README 的「子路径部署」一节（`KB_ROOT_PATH`）。
 

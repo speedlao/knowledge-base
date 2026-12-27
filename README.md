@@ -87,22 +87,27 @@ location /kb {
 
 ### iPhone 安装为 App（PWA）
 
-iOS 要求 HTTPS 才能以独立 web app 安装，局域网用自带自签证书：
+iOS 要求 **HTTPS** 站点才能以独立 web app 安装。本项目的 PWA 元信息（manifest、图标、
+iOS meta）已齐备，证书与 TLS 终结交由**你自己的 nginx** 承担即可，参考配置：
 
-```bash
-cd deploy
-./gen-certs.sh <服务器IP或域名>   # 生成 certs/（CA 十年、服务器证书 820 天，过期重跑）
-docker compose up -d
+```nginx
+server {
+    listen 443 ssl;
+    server_name kb.example.com;
+    ssl_certificate     /path/fullchain.pem;
+    ssl_certificate_key /path/privkey.pem;
+    client_max_body_size 600m;            # 备份导入上传上限
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
 ```
 
-iPhone（与服务器同一 Wi-Fi）三步：
-
-1. Safari 打开 `http://<服务器IP或域名>:8080/kb-root-ca.crt` → 下载描述文件 →
-   设置 → 通用 → VPN 与设备管理 → 安装该描述文件
-2. 设置 → 通用 → 关于本机 → 证书信任设置 → 开启「Knowledge Base LAN CA」完全信任
-3. Safari 打开 `https://<服务器IP或域名>:8443` → 分享 → **添加到主屏幕**
-
-主屏幕图标以独立 App 运行（无浏览器栏、可离线阅读）。桌面继续用 `http://<服务器IP或域名>:8000`。
+iPhone Safari 打开 `https://<你的域名>` → 分享 → **添加到主屏幕**，即以独立 App 运行
+（无浏览器栏、可离线阅读）。桌面继续用 `http://<服务器IP或域名>:8000`。
 
 ## 备份与恢复
 
