@@ -66,6 +66,8 @@ docker compose exec kb kb create-user --username admin --admin
 - **定时自动备份**：服务内置周期任务，每 `KB_AUTO_BACKUP_INTERVAL_HOURS` 小时（默认 24）
   导出到 `/var/lib/kb/backups/auto-*.tgz`，按 `KB_AUTO_BACKUP_KEEP`（默认 10）轮转；
   设 0 关闭。与导入安全备份（`auto-preimport-*`）分开轮转、互不影响。
+  管理页的备份中心可查看全部服务器备份（定时/恢复前/手动），支持下载、删除、
+  立即备份，以及不经本地中转的直接恢复（同样走预览确认）。
 - **命令行**（导出可在服务运行时执行；导入需先停止服务，或使用界面导入）：
 
 ```bash
