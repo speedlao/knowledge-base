@@ -42,6 +42,15 @@ export function EntryArea() {
   const [conflictOpen, setConflictOpen] = useState(false)
   const [tick, setTick] = useState(0)
   const [headings, setHeadings] = useState<TocItem[]>([])
+  const [fontZoom, setFontZoom] = useState(() => {
+    const v = Number(localStorage.getItem('kb:fontzoom'))
+    return v >= 60 && v <= 200 ? v : 100
+  })
+  const applyZoom = useCallback((v: number) => {
+    const clamped = Math.min(200, Math.max(60, v))
+    setFontZoom(clamped)
+    localStorage.setItem('kb:fontzoom', String(clamped))
+  }, [])
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const drafts = useRef(new Map<string, Draft>())
@@ -302,6 +311,39 @@ export function EntryArea() {
         <span>暂无提交记录</span>
       )}
       <div className="flex-1" />
+      {mode === 'view' && (
+        <div className="flex shrink-0 items-center">
+          <button
+            className="flex items-center justify-center rounded-lg px-2 py-1.5 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
+            onClick={() => applyZoom(fontZoom - 10)}
+            disabled={fontZoom <= 60}
+            title="缩小内容"
+            aria-label="缩小内容"
+          >
+            <span className="text-[10px] font-semibold">A</span>
+            <span className="text-sm leading-none">−</span>
+          </button>
+          {fontZoom !== 100 && (
+            <button
+              className="rounded-lg px-1.5 py-1 text-[11px] tabular-nums text-indigo-600 hover:bg-zinc-200/60 dark:text-indigo-400 dark:hover:bg-zinc-800"
+              onClick={() => applyZoom(100)}
+              title="重置为 100%"
+            >
+              {fontZoom}%
+            </button>
+          )}
+          <button
+            className="flex items-center justify-center rounded-lg px-2 py-1.5 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
+            onClick={() => applyZoom(fontZoom + 10)}
+            disabled={fontZoom >= 200}
+            title="放大内容"
+            aria-label="放大内容"
+          >
+            <span className="text-[13px] font-semibold">A</span>
+            <span className="text-sm leading-none">+</span>
+          </button>
+        </div>
+      )}
       <button
         onClick={() => navigate(`/h/${encodeURIComponent(path)}`)}
         className="kb-touch flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
@@ -318,9 +360,11 @@ export function EntryArea() {
         {metaBar}
         <div className="flex min-h-0 flex-1">
           <Toc items={headings} containerRef={scrollRef} className="hidden w-56 shrink-0 bg-zinc-50/40 dark:bg-zinc-900/20 lg:block" />
-          <div ref={scrollRef} className="kb-scroll min-w-0 flex-1 overflow-y-auto">
+          <div ref={scrollRef} className="kb-scroll min-w-0 flex-1 overflow-auto">
             <div className="mx-auto max-w-3xl pb-24">
-              <MarkdownView content={data.content} onHeadings={setHeadings} />
+              <div style={{ zoom: fontZoom / 100 }}>
+                <MarkdownView content={data.content} onHeadings={setHeadings} />
+              </div>
             </div>
           </div>
         </div>
