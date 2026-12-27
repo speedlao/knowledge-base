@@ -17,6 +17,10 @@ export const authApi = {
     apiRequest<UserInfo>('POST', '/auth/login', { body: { username, password } }),
   logout: () => apiRequest<void>('POST', '/auth/logout'),
   me: () => apiRequest<UserInfo>('GET', '/me'),
+  changePassword: (oldPassword: string, newPassword: string) =>
+    apiRequest<{ ok: true }>('POST', '/auth/change-password', {
+      body: { old_password: oldPassword, new_password: newPassword },
+    }),
 }
 
 export const adminApi = {

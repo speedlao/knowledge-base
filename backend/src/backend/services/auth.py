@@ -12,6 +12,7 @@ from ..db import User, UserSession, utcnow
 from ..errors import ApiError
 from ..security.passwords import dummy_verify, verify_password
 from ..security.sessions import hash_token, new_token
+from .users import set_password as _set_password
 
 _FAIL_WINDOW_S = 15 * 60
 _MAX_FAILS = 5
@@ -99,3 +100,29 @@ def destroy_token(db: Session, token: str) -> None:
     if rec is not None:
         db.delete(rec)
         db.commit()
+
+
+def change_password(
+    db: Session,
+    limiter: LoginRateLimiter,
+    *,
+    ip: str,
+    user: User,
+    current_token: str,
+    old_password: str,
+    new_password: str,
+) -> None:
+    """自助改密：验证旧密码（与登录共享限速计数），成功后踢掉其他设备的会话。"""
+    if limiter.blocked(ip, user.username):
+        raise ApiError(429, "too_many_attempts", "尝试次数过多，请稍后再试")
+    if not verify_password(user.password_hash, old_password):
+        limiter.record_fail(ip, user.username)
+        raise ApiError(401, "bad_password", "旧密码不正确")
+    limiter.reset(ip, user.username)
+    # 强度校验 + 重哈希复用 users 服务，保证策略唯一入口
+    _set_password(db, user, new_password)
+    keep = hash_token(current_token)
+    for rec in db.scalars(select(UserSession).where(UserSession.user_id == user.id)).all():
+        if rec.token_hash != keep:
+            db.delete(rec)
+    db.commit()

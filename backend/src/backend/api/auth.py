@@ -15,6 +15,11 @@ class LoginReq(BaseModel):
     password: str
 
 
+class ChangePasswordReq(BaseModel):
+    old_password: str
+    new_password: str
+
+
 @router.post("/api/auth/login")
 def login(
     body: LoginReq,
@@ -57,3 +62,23 @@ def logout(request: Request, response: Response, db: DbDep):
 @router.get("/api/me")
 def me(user: CurrentUser):
     return {"username": user.username, "is_admin": user.is_admin}
+
+
+@router.post("/api/auth/change-password")
+def change_password(
+    body: ChangePasswordReq,
+    request: Request,
+    user: CurrentUser,
+    db: DbDep,
+    limiter: LimiterDep,
+):
+    auth_svc.change_password(
+        db,
+        limiter,
+        ip=request.client.host if request.client else "unknown",
+        user=user,
+        current_token=request.cookies.get(COOKIE_NAME, ""),
+        old_password=body.old_password,
+        new_password=body.new_password,
+    )
+    return {"ok": True}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuth } from '../features/auth/useAuth'
+import { ChangePasswordDialog } from '../features/auth/ChangePasswordDialog'
 import { Spinner } from '../shared/ui/bits'
 import { Dropdown } from '../shared/ui/Menu'
 import { useTheme } from './theme'
@@ -73,6 +74,7 @@ export function MainShell() {
   const [treeCollapsed, setTreeCollapsed] = useState(false)
   const [userMenu, setUserMenu] = useState(false)
   const [moreMenu, setMoreMenu] = useState(false)
+  const [changePwd, setChangePwd] = useState(false)
   const [treeW, setTreeW] = useState(() => Number(localStorage.getItem(TREE_W_KEY)) || 260)
   const draggingRef = useRef(false)
   const [caps, setCaps] = useState<EntryCaps>({ hasPath: false, canEdit: false, saving: false, mode: 'view' })
@@ -207,6 +209,15 @@ export function MainShell() {
         >
           {isDark ? '浅色模式' : '深色模式'}
         </button>
+        <button
+          className="block w-full px-3.5 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
+          onClick={() => {
+            setMoreMenu(false)
+            setChangePwd(true)
+          }}
+        >
+          修改密码
+        </button>
         {user.is_admin && (
           <Link
             to="/admin/users"
@@ -237,6 +248,7 @@ export function MainShell() {
 
   return (
     <div className="flex h-full flex-col">
+      {changePwd && <ChangePasswordDialog onClose={() => setChangePwd(false)} />}
       {/* 顶栏 */}
       <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-zinc-200 px-3 dark:border-zinc-800 sm:gap-2">
         {isMob ? (
@@ -341,6 +353,15 @@ export function MainShell() {
                     系统管理
                   </Link>
                 )}
+                <button
+                  className="block w-full px-3.5 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
+                  onClick={() => {
+                    setUserMenu(false)
+                    setChangePwd(true)
+                  }}
+                >
+                  修改密码
+                </button>
                 <button
                   className="block w-full px-3.5 py-2 text-left text-sm text-rose-600 hover:bg-zinc-100 dark:hover:bg-zinc-700"
                   onClick={() => {
