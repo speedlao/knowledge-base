@@ -34,6 +34,10 @@ uv run ruff check src tests
 | `KB_MAX_ENTRY_BYTES` | 2097152 | 单 entry 上限 |
 | `KB_MAX_TREE_NODES` / `KB_MAX_TREE_DEPTH` | 5000 / 12 | 树限制 |
 | `KB_SEARCH_MAX_RESULTS` | 200 | 搜索上限 |
+| `KB_MAX_BACKUP_BYTES` | 524288000 | 备份导入上传上限 |
+| `KB_BACKUP_KEEP` | 10 | 导入前自动安全备份保留份数 |
+| `KB_AUTO_BACKUP_INTERVAL_HOURS` | 24 | 定时自动备份间隔（小时），0 = 关闭 |
+| `KB_AUTO_BACKUP_KEEP` | 10 | 定时自动备份保留份数 |
 
 ## 设计要点
 

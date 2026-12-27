@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     search_max_files: int = 5000
     max_backup_bytes: int = 512 * 1024 * 1024  # 导入上传上限
     backup_keep: int = 10                      # 导入前自动安全备份保留份数
+    auto_backup_interval_hours: int = 24       # 定时自动备份间隔（小时），0 = 关闭
+    auto_backup_keep: int = 10                 # 定时自动备份保留份数
 
     @property
     def repo_dir(self) -> Path:

@@ -61,8 +61,11 @@ docker compose exec kb kb create-user --username admin --admin
 （SQLite 一致性快照）+ manifest（版本、时间、统计、SHA-256 校验和）。
 
 - **界面**：管理页（`/admin/users`）「备份与恢复」卡片。导入为两步：上传校验 → 预览确认；
-  确认时系统先自动生成安全备份（`/var/lib/kb/backups/auto-*.tgz`，保留最近 10 份），
+  确认时系统先自动生成安全备份（`/var/lib/kb/backups/auto-preimport-*.tgz`，保留最近 10 份），
   恢复期间写操作冻结（503），任一步失败自动回滚。
+- **定时自动备份**：服务内置周期任务，每 `KB_AUTO_BACKUP_INTERVAL_HOURS` 小时（默认 24）
+  导出到 `/var/lib/kb/backups/auto-*.tgz`，按 `KB_AUTO_BACKUP_KEEP`（默认 10）轮转；
+  设 0 关闭。与导入安全备份（`auto-preimport-*`）分开轮转、互不影响。
 - **命令行**（导出可在服务运行时执行；导入需先停止服务，或使用界面导入）：
 
 ```bash

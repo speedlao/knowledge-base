@@ -178,3 +178,46 @@ async def test_commit_rolls_back_on_db_failure(client, app, settings, monkeypatc
     # repo 与 db 都保持 confirm 前状态：v2 还在
     r = await client.get("/api/entries/a.md")
     assert r.status_code == 200 and r.json()["content"] == "v2"
+
+
+def _touch_backup(path, mtime: float) -> None:
+    path.write_bytes(b"x")
+    import os
+
+    os.utime(path, (mtime, mtime))
+
+
+def test_rotate_prefix_boundary(client, app, settings):
+    """auto-* 轮转绝不波及 auto-preimport-*。"""
+    from backend.services.backup import BackupService
+
+    svc: BackupService = app.state.backup
+    settings.backups_dir.mkdir(parents=True, exist_ok=True)
+    for i in range(12):
+        _touch_backup(settings.backups_dir / f"auto-2026122{i:02d}-000000.kbbackup.tgz", 1000 + i)
+    for i in range(3):
+        _touch_backup(settings.backups_dir / f"auto-preimport-2026122{i:02d}-000000.kbbackup.tgz", 900 + i)
+
+    svc.rotate("auto", keep=10)
+    assert len(list(settings.backups_dir.glob("auto-2*"))) == 10
+    assert len(list(settings.backups_dir.glob("auto-preimport-*"))) == 3
+    # 淘汰的是最旧两份
+    assert not (settings.backups_dir / "auto-202612200-000000.kbbackup.tgz").exists()
+    assert (settings.backups_dir / "auto-202612211-000000.kbbackup.tgz").exists()
+
+
+async def test_auto_backup_tick(client, app, settings, monkeypatch):
+    await as_user(app, settings, client, "boss", is_admin=True)
+    await client.put("/api/entries/a.md", json={"content": "v1"})
+
+    svc = app.state.backup
+    name = await svc.auto_backup_tick()
+    assert name and name.startswith("auto-")
+    assert (settings.backups_dir / name).is_file()
+
+    # 失败只吞异常返回 None，不拖垮服务
+    async def boom(*a, **k):
+        raise RuntimeError("磁盘满")
+
+    monkeypatch.setattr(svc, "export", boom)
+    assert await svc.auto_backup_tick() is None

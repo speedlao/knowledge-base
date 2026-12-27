@@ -1,6 +1,7 @@
 """应用工厂：lifespan、中间件、异常处理、路由挂载、SPA 静态托管。"""
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -36,8 +37,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await git.ensure_repo()
         db.create_all()
         settings.users_root.mkdir(parents=True, exist_ok=True)
+
+        auto_task: asyncio.Task | None = None
+        if settings.auto_backup_interval_hours > 0:
+            async def auto_backup_loop():
+                interval = settings.auto_backup_interval_hours * 3600
+                while True:
+                    await asyncio.sleep(interval)
+                    await backup_svc.auto_backup_tick()
+
+            auto_task = asyncio.create_task(auto_backup_loop(), name="kb-auto-backup")
         log.info("Knowledge Base ready (data=%s db=%s)", settings.data_dir, settings.db_path)
         yield
+        if auto_task is not None:
+            auto_task.cancel()
         git.release_process_lock()
 
     app = FastAPI(title="Knowledge Base API", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)

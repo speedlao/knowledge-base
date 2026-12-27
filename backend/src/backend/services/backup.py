@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import secrets
 import shutil
 import sqlite3
@@ -23,6 +24,8 @@ from ..config import Settings
 from ..db import Database
 from ..errors import ApiError
 from .git import GitService
+
+log = logging.getLogger("kb")
 
 BACKUP_FORMAT_VERSION = 1
 SUPPORTED_FORMAT_VERSIONS = {1}
@@ -125,14 +128,29 @@ class BackupService:
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
-    def rotate(self, prefix: str) -> None:
-        """自动安全备份保留最近 settings.backup_keep 份。"""
+    def rotate(self, prefix: str, keep: int | None = None) -> None:
+        """按前缀轮转备份，保留最近 keep 份（默认 settings.backup_keep）。
+
+        时间戳段限定 [0-9] 开头，避免 auto-* 误伤 auto-preimport-*。
+        """
+        keep = self.settings.backup_keep if keep is None else keep
         files = sorted(
-            self.settings.backups_dir.glob(f"{prefix}-*.kbbackup.tgz"),
+            self.settings.backups_dir.glob(f"{prefix}-[0-9]*.kbbackup.tgz"),
             key=lambda p: p.stat().st_mtime,
         )
-        for p in files[: max(0, len(files) - self.settings.backup_keep)]:
+        for p in files[: max(0, len(files) - keep)]:
             p.unlink(missing_ok=True)
+
+    async def auto_backup_tick(self) -> str | None:
+        """执行一次定时自动备份；失败只记日志不影响服务。返回备份文件名。"""
+        try:
+            rec = await self.export(self.settings.backups_dir, prefix="auto")
+            self.rotate("auto", keep=self.settings.auto_backup_keep)
+            log.info("定时自动备份完成：%s", rec.name)
+            return rec.name
+        except Exception:
+            log.exception("定时自动备份失败")
+            return None
 
     # ── 暂存 + 校验 ─────────────────────────────────────────
     async def stage(self, src_file: Path) -> StagedBackup:
