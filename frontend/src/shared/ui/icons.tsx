@@ -61,6 +61,7 @@ function Named({ children, ...props }: SVGProps<SVGSVGElement>) {
       strokeWidth={1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
+      overflow="visible"
       aria-hidden
       {...props}
     >
