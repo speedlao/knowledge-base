@@ -44,7 +44,9 @@ export function EntryArea() {
   const [headings, setHeadings] = useState<TocItem[]>([])
   const [fontZoom, setFontZoom] = useState(() => {
     const v = Number(localStorage.getItem('kb:fontzoom'))
-    return v >= 60 && v <= 200 ? v : 100
+    if (v >= 60 && v <= 200) return v
+    // mobile 屏幕窄，默认字号收小 10%，行数更从容
+    return window.matchMedia('(max-width: 767px)').matches ? 90 : 100
   })
   const applyZoom = useCallback((v: number) => {
     const clamped = Math.min(200, Math.max(60, v))
