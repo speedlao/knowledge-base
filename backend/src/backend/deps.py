@@ -11,6 +11,7 @@ from .db import Database, User
 from .errors import ApiError
 from .security.sessions import COOKIE_NAME
 from .services.auth import LoginRateLimiter, user_from_token
+from .services.backup import BackupService
 from .services.entries import EntryService
 from .services.git import GitService
 from .services.history import HistoryService
@@ -28,6 +29,10 @@ def get_settings(request: Request) -> Settings:
 
 def get_git(request: Request) -> GitService:
     return request.app.state.git
+
+
+def get_backup_service(request: Request) -> BackupService:
+    return request.app.state.backup
 
 
 def get_limiter(request: Request) -> LoginRateLimiter:
@@ -65,5 +70,6 @@ GitDep = Annotated[GitService, Depends(get_git)]
 LimiterDep = Annotated[LoginRateLimiter, Depends(get_limiter)]
 EntryServiceDep = Annotated[EntryService, Depends(get_entry_service)]
 HistoryServiceDep = Annotated[HistoryService, Depends(get_history_service)]
+BackupSvcDep = Annotated[BackupService, Depends(get_backup_service)]
 CurrentUser = Annotated[User, Depends(current_user)]
 AdminUser = Annotated[User, Depends(require_admin)]

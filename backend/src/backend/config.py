@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     max_tree_depth: int = 12
     search_max_results: int = 200
     search_max_files: int = 5000
+    max_backup_bytes: int = 512 * 1024 * 1024  # 导入上传上限
+    backup_keep: int = 10                      # 导入前自动安全备份保留份数
 
     @property
     def repo_dir(self) -> Path:
@@ -28,3 +30,11 @@ class Settings(BaseSettings):
     @property
     def users_root(self) -> Path:
         return self.data_dir / "users"
+
+    @property
+    def backups_dir(self) -> Path:
+        return self.data_dir.parent / "backups"
+
+    @property
+    def maintenance_flag(self) -> Path:
+        return self.data_dir.parent / ".kb.maintenance"

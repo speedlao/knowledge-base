@@ -55,6 +55,14 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
 
+    p = sub.add_parser("backup", help="全局备份导出/导入")
+    bsub = p.add_subparsers(dest="bcmd", required=True)
+    bexp = bsub.add_parser("export", help="导出 .kbbackup.tgz（服务运行中亦可）")
+    bexp.add_argument("-o", "--out", default=None, help="输出目录，默认 backups 目录")
+    bimp = bsub.add_parser("import", help="从备份包全量恢复（须先停止服务）")
+    bimp.add_argument("file", help="*.kbbackup.tgz 路径")
+    bimp.add_argument("--yes", action="store_true", help="跳过交互确认")
+
     args = parser.parse_args(argv)
     settings = _settings(args)
 
@@ -62,6 +70,56 @@ def main(argv: list[str] | None = None) -> None:
         import uvicorn
 
         uvicorn.run("backend.main:create_app", factory=True, host=args.host, port=args.port, log_level="info")
+        return
+
+    if args.cmd == "backup":
+        import asyncio
+        import json as _json
+        from pathlib import Path
+
+        from .db import Database as _Database
+        from .services.backup import BackupService
+        from .services.git import GitError, GitService
+
+        git = GitService(settings.repo_dir)
+        if args.bcmd == "export":
+            out_dir = settings.backups_dir if not args.out else Path(args.out)
+
+            async def _export() -> None:
+                svc = BackupService(settings, git, _Database(settings.db_path))
+                rec = await svc.export(out_dir)
+                print(f"已导出 {rec.path}")
+                print(_json.dumps(rec.manifest["counts"], ensure_ascii=False))
+
+            asyncio.run(_export())
+            return
+
+        # import：flock 探测——serve 运行中（锁被持有）时拒绝，避免与在线写竞争
+        try:
+            git.acquire_process_lock()
+        except GitError:
+            print("服务正在运行，无法导入：请先停止服务，或改用管理界面的备份导入", file=sys.stderr)
+            sys.exit(1)
+        src = Path(args.file)
+        if not src.is_file():
+            print(f"文件不存在：{src}", file=sys.stderr)
+            sys.exit(1)
+
+        async def _import() -> None:
+            svc = BackupService(settings, git, _Database(settings.db_path))
+            staged = await svc.stage(src)
+            print("即将恢复的备份：")
+            print(_json.dumps(staged.preview, ensure_ascii=False, indent=2))
+            print("警告：将全量覆盖当前所有内容（repo + 用户/会话），不可撤销")
+            if not args.yes:
+                answer = input('输入 yes 确认恢复: ')
+                if answer != "yes":
+                    print("已取消")
+                    return
+            result = await svc.commit(staged)
+            print(f"恢复完成；导入前的自动安全备份：{result['safety_backup']}")
+
+        asyncio.run(_import())
         return
 
     db = Database(settings.db_path)

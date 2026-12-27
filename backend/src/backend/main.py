@@ -10,10 +10,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .api import admin, auth, entries, folders, history, search, tree
+from .api import admin, auth, backup, entries, folders, history, search, tree
 from .config import Settings
 from .db import Database
 from .errors import ApiError, error_body
+from .services.backup import BackupService
 from .services.auth import LoginRateLimiter
 from .services.git import GitError, GitService
 
@@ -27,6 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     git = GitService(settings.repo_dir)
     db = Database(settings.db_path)
     limiter = LoginRateLimiter()
+    backup_svc = BackupService(settings, git, db)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -43,6 +45,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db = db
     app.state.git = git
     app.state.limiter = limiter
+    app.state.backup = backup_svc
+
+    # 恢复窗口：维护标志存在时冻结全部写操作（503），读与备份导入自身除外
+    @app.middleware("http")
+    async def maintenance_guard(request: Request, call_next):
+        p = request.url.path
+        if (
+            request.method in _MUTATING
+            and p.startswith("/api/")
+            and not p.startswith("/api/admin/backup")
+            and settings.maintenance_flag.exists()
+        ):
+            return JSONResponse(status_code=503, content=error_body("maintenance", "正在恢复备份，写操作暂停，请稍后重试"))
+        return await call_next(request)
 
     # CSRF：写方法要求自定义头（跨站表单无法附带）
     @app.middleware("http")
@@ -86,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(history.router)
     app.include_router(entries.router)
     app.include_router(folders.router)
+    app.include_router(backup.router)
 
     static_dir: Path | None = settings.static_dir
     if static_dir is not None and (static_dir / "index.html").is_file():

@@ -10,6 +10,8 @@ import asyncio
 import fcntl
 import os
 import re
+import shutil
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,11 +45,11 @@ class GitService:
         }
 
     # ── 底层 ────────────────────────────────────────────────
-    async def _git(self, *args: str, check: bool = True) -> tuple[int, str, str]:
+    async def _git(self, *args: str, check: bool = True, cwd: Path | None = None) -> tuple[int, str, str]:
         proc = await asyncio.create_subprocess_exec(
             "git",
             *args,
-            cwd=self.repo,
+            cwd=str(cwd or self.repo),
             env=self._env,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -82,6 +84,48 @@ class GitService:
                 os.close(self._lock_fd)
                 self._lock_fd = None
 
+    def reload_process_lock(self) -> None:
+        """repo 目录被整体换入后，.kb.lock 随旧目录移出，需对新文件重新 flock。"""
+        self.release_process_lock()
+        self.acquire_process_lock()
+
+    # ── 备份支持（bundle / 排他窗口）─────────────────────────
+    async def bundle_create(self, dest: Path) -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        await self._git("bundle", "create", str(dest), "--all")
+
+    async def bundle_verify(self, bundle: Path) -> bool:
+        rc, _, _ = await self._git("bundle", "verify", str(bundle), check=False)
+        return rc == 0
+
+    async def bundle_heads(self, bundle: Path) -> list[str]:
+        rc, out, _ = await self._git("bundle", "list-heads", str(bundle), check=False)
+        return out.splitlines() if rc == 0 else []
+
+    async def clone_bundle(self, bundle: Path, dest: Path) -> None:
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        proc = await asyncio.create_subprocess_exec(
+            "git", "clone", "-q", str(bundle), str(dest),
+            cwd=str(dest.parent), env=self._env,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        _, err = await proc.communicate()
+        if proc.returncode != 0:
+            raise GitError(f"bundle clone 失败: {err.decode('utf-8', 'replace').strip()}")
+        await self._git("config", "core.quotepath", "false", cwd=dest)
+
+    @asynccontextmanager
+    async def exclusive(self, flag_path: Path):
+        """全局排他窗口：暂停进程内写路径 + 落维护标志文件（跨进程可见，供中间件/CLI 判断）。"""
+        async with self._lock:
+            flag_path.parent.mkdir(parents=True, exist_ok=True)
+            flag_path.write_text("restoring\n", encoding="utf-8")
+            try:
+                yield
+            finally:
+                flag_path.unlink(missing_ok=True)
     async def ensure_repo(self) -> None:
         if not (self.repo / ".git").exists():
             (self.repo / "users").mkdir(parents=True, exist_ok=True)

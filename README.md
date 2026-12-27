@@ -55,6 +55,24 @@ docker compose exec kb kb create-user --username admin --admin
 数据持久化在命名卷 `kb-data`（`/var/lib/kb`：git repo + SQLite）。数据目录本身就是一个
 标准 git repo，可直接 `git log / git diff` 审计与恢复。
 
+## 备份与恢复
+
+备份包 `*.kbbackup.tgz` = 全量内容快照（git bundle，含完整历史）+ 用户/会话数据库
+（SQLite 一致性快照）+ manifest（版本、时间、统计、SHA-256 校验和）。
+
+- **界面**：管理页（`/admin/users`）「备份与恢复」卡片。导入为两步：上传校验 → 预览确认；
+  确认时系统先自动生成安全备份（`/var/lib/kb/backups/auto-*.tgz`，保留最近 10 份），
+  恢复期间写操作冻结（503），任一步失败自动回滚。
+- **命令行**（导出可在服务运行时执行；导入需先停止服务，或使用界面导入）：
+
+```bash
+docker compose exec kb kb backup export -o /var/lib/kb/backups
+docker compose exec kb kb backup import /var/lib/kb/backups/<file>.kbbackup.tgz --yes
+```
+
+> ⚠️ 导入是**全量覆盖**：备份之后新增的内容、用户、会话都会被回掉，不可撤销。
+> 恢复完成后所有用户需重新登录。
+
 ## 主要配置（env 前缀 `KB_`）
 
 见 [backend/README.md](backend/README.md)。

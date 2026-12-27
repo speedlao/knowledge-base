@@ -52,6 +52,7 @@ class UserSession(Base):
 
 class Database:
     def __init__(self, path: Path):
+        self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         self.engine: Engine = create_engine(
             f"sqlite:///{path}",
@@ -82,3 +83,23 @@ class Database:
             raise
         finally:
             s.close()
+
+    def replace_from(self, src: Path) -> None:
+        """用给定 SQLite 文件整体替换元数据库（备份导入专用，调用方负责排他）。"""
+        import shutil
+        import sqlite3
+
+        # 完整性预检：坏文件绝不落正式路径
+        probe = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
+        try:
+            if probe.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise RuntimeError("backup db failed integrity_check")
+        finally:
+            probe.close()
+
+        self.engine.dispose()
+        for suffix in ("", "-wal", "-shm"):
+            p = Path(str(self.path) + suffix)
+            p.unlink(missing_ok=True)
+        shutil.copyfile(src, self.path)
+        # Engine 为懒连接：dispose 后按同一 URL 自动重连

@@ -1,5 +1,5 @@
 /** API 端点封装：与 doc/design.md §5.2 契约一一对应 */
-import { apiRequest, encodePathSegments } from './client'
+import { apiDownload, apiRequest, apiUpload, encodePathSegments } from './client'
 import type {
   AdminUser,
   CommitDetail,
@@ -25,6 +25,24 @@ export const adminApi = {
     apiRequest<AdminUser>('POST', '/admin/users', { body: { username, password, is_admin } }),
   patch: (username: string, patch: { password?: string; is_active?: boolean; is_admin?: boolean }) =>
     apiRequest<AdminUser>('PATCH', `/admin/users/${encodeURIComponent(username)}`, { body: patch }),
+}
+
+export interface BackupPreview {
+  exported_at: string | null
+  repo_head: string
+  counts: { users: number; sessions: number; entries: number }
+}
+
+export const backupApi = {
+  export: () => apiDownload('/admin/backup', 'kb-backup.kbbackup.tgz'),
+  importUpload: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return apiUpload<{ token: string; expires_in: number; preview: BackupPreview }>('/admin/backup/import', form)
+  },
+  importConfirm: (token: string) =>
+    apiRequest<{ restored: BackupPreview; safety_backup: string }>('POST', `/admin/backup/import/${token}/confirm`),
+  importCancel: (token: string) => apiRequest<void>('DELETE', `/admin/backup/import/${token}`),
 }
 
 export const treeApi = {

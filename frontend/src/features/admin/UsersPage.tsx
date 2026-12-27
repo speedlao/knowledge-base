@@ -1,17 +1,28 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { adminApi } from '../../shared/api/api'
+import { adminApi, backupApi, type BackupPreview } from '../../shared/api/api'
 import { useAuth } from '../auth/useAuth'
 import { Button, Center, EmptyState, Input, Spinner } from '../../shared/ui/bits'
 import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
 import { useToast } from '../../shared/ui/Toast'
 import { ApiError } from '../../shared/api/client'
 
+type ImportState =
+  | { phase: 'uploading'; name: string }
+  | { phase: 'confirm'; token: string; name: string; preview: BackupPreview }
+  | { phase: 'applying' }
+  | null
+
 /** /admin/users —— 仅 admin：列表 / 创建 / 重置密码 / 启停 / 管理员切换 */
 export function AdminPage() {
   const { user } = useAuth()
   const qc = useQueryClient()
   const { push } = useToast()
+  const navigate = useNavigate()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [importing, setImporting] = useState<ImportState>(null)
+  const [exporting, setExporting] = useState(false)
   const [creating, setCreating] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -32,6 +43,53 @@ export function AdminPage() {
 
   const err = (e: unknown) => push(e instanceof ApiError ? e.message : '操作失败', 'error')
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-users'] })
+
+  const doExport = async () => {
+    setExporting(true)
+    try {
+      await backupApi.export()
+      push('备份已导出', 'success')
+    } catch (e) {
+      err(e)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const doImportPick = () => {
+    fileRef.current?.click()
+  }
+
+  const onFilePicked = async (file: File | undefined) => {
+    if (!file) return
+    setImporting({ phase: 'uploading', name: file.name })
+    try {
+      const r = await backupApi.importUpload(file)
+      setImporting({ phase: 'confirm', token: r.token, name: file.name, preview: r.preview })
+    } catch (e) {
+      err(e)
+      setImporting(null)
+    }
+  }
+
+  const doImportConfirm = async (token: string) => {
+    setImporting({ phase: 'applying' })
+    try {
+      await backupApi.importConfirm(token)
+      setImporting(null)
+      push('恢复完成，请重新登录', 'success')
+      qc.clear()
+      navigate('/login', { replace: true })
+    } catch (e) {
+      err(e)
+      setImporting(null)
+    }
+  }
+
+  const doImportCancel = (token: string) => {
+    void backupApi.importCancel(token).catch(() => undefined)
+    setImporting(null)
+  }
 
   const create = async () => {
     setBusy(true)
@@ -127,6 +185,65 @@ export function AdminPage() {
         </table>
       </div>
 
+      {/* 备份与恢复 */}
+      <section className="mt-8 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+        <h2 className="text-sm font-semibold">备份与恢复</h2>
+        <p className="mt-1 text-xs text-zinc-500">
+          导出为单个 .kbbackup.tgz（全部内容 + 完整历史 + 用户数据）。导入将
+          <span className="font-medium text-rose-600"> 全量覆盖 </span>
+          当前所有数据，不可撤销；导入前系统会自动留存一份安全备份。
+        </p>
+        <div className="mt-3 flex gap-2">
+          <Button className="px-3 py-1.5 text-xs" onClick={() => void doExport()} disabled={exporting || !!importing}>
+            {exporting ? '导出中…' : '⬇ 导出备份'}
+          </Button>
+          <Button
+            className="px-3 py-1.5 text-xs"
+            onClick={doImportPick}
+            disabled={exporting || !!importing}
+          >
+            {importing?.phase === 'uploading' ? `上传校验中（${importing.name}）…` : '⬆ 导入备份'}
+          </Button>
+          {importing?.phase === 'applying' && (
+            <span className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <Spinner className="h-3.5 w-3.5" /> 恢复中，写操作已暂停…
+            </span>
+          )}
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".tgz,.gz,application/gzip"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            void onFilePicked(file)
+          }}
+        />
+      </section>
+
+      {importing?.phase === 'confirm' && (
+        <ConfirmDialog
+          title="确认全量恢复"
+          danger
+          message={
+            <div className="space-y-1.5">
+              <div>备份文件:{importing.name}</div>
+              <div>导出时间:{importing.preview.exported_at ? new Date(importing.preview.exported_at).toLocaleString() : '未知'}</div>
+              <div>
+                包含:{importing.preview.counts.users} 个用户 · {importing.preview.counts.entries} 个条目
+                <span className="ml-1 text-xs text-zinc-400">（repo {importing.preview.repo_head.slice(0, 7)}）</span>
+              </div>
+              <div className="mt-2 rounded-lg bg-rose-50 p-2 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300">
+                将覆盖当前全部内容、用户与会话，且不可撤销。完成后所有用户（包括你）需重新登录。
+              </div>
+            </div>
+          }
+          onConfirm={() => void doImportConfirm(importing.token)}
+          onClose={() => doImportCancel(importing.token)}
+        />
+      )}
       {dialog?.kind === 'reset' && (
         <PromptDialog
           title={`重置密码：${dialog.target}`}

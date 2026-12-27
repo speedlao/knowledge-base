@@ -109,8 +109,18 @@ export async function apiRequest<T>(
 
   if (res.status === 204) return undefined as T
 
-  let parsed: unknown = null
   const text = await res.text()
+  const parsed = await parseErrorOrJson(res, text)
+
+  if (parsed === null && text) {
+    throw new ApiError(res.status, 'invalid_response', '服务器返回了无法解析的响应')
+  }
+  return parsed as T
+}
+
+/** 统一错误解析：非 2xx 抛 ApiError（含 401 全局回调）；2xx 返回 JSON 或 null */
+async function parseErrorOrJson(res: Response, text: string): Promise<unknown> {
+  let parsed: unknown = null
   if (text) {
     try {
       parsed = JSON.parse(text)
@@ -118,7 +128,6 @@ export async function apiRequest<T>(
       parsed = null
     }
   }
-
   if (!res.ok) {
     const errObj = (parsed as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error
     const fallback = STATUS_FALLBACK[res.status] ?? ['error', `请求失败（${res.status}）`]
@@ -127,9 +136,56 @@ export async function apiRequest<T>(
     if (res.status === 401) onUnauthorized?.()
     throw new ApiError(res.status, code, message, errObj?.details)
   }
+  return parsed
+}
 
+/** multipart 上传（备份导入等），错误处理与 apiRequest 一致 */
+export async function apiUpload<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(buildUrl(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-KB-Client': 'web' },
+      body: form,
+      signal,
+    })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    throw new ApiError(0, 'network_error', '网络请求失败，请检查连接')
+  }
+  const text = await res.text()
+  const parsed = await parseErrorOrJson(res, text)
   if (parsed === null && text) {
     throw new ApiError(res.status, 'invalid_response', '服务器返回了无法解析的响应')
   }
   return parsed as T
+}
+
+/** 文件下载（blob + a.click），文件名优先取 Content-Disposition */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(buildUrl(path), { method: 'GET', credentials: 'include' })
+  } catch {
+    throw new ApiError(0, 'network_error', '网络请求失败，请检查连接')
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    await parseErrorOrJson(res, text)
+  }
+  const blob = await res.blob()
+  const cd = res.headers.get('Content-Disposition') ?? ''
+  const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? fallbackName
+  const url = URL.createObjectURL(blob)
+  try {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
