@@ -258,7 +258,7 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
       {dialog?.kind === 'new-entry' && (
         <PromptDialog
           title={dialog.dir ? `在 ${dialog.dir}/ 下新建条目` : '新建条目'}
-          label="条目名（自动补 .md）"
+          label="条目名"
           placeholder="我的笔记"
           validate={(v) => validateName(v) ?? (v.includes('/') ? '不能包含 /' : null)}
           onSubmit={(v) =>
