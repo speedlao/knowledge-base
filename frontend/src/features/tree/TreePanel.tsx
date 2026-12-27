@@ -5,6 +5,7 @@ import type { TreeStat } from '../../shared/api/types'
 import { caselessCompare, ensureMd, parentPath, basename } from '../../shared/lib/paths'
 import { ContextMenu, type MenuState } from '../../shared/ui/Menu'
 import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
+import { MoveDialog } from './MoveDialog'
 import { Button, EmptyState, Spinner } from '../../shared/ui/bits'
 import { useToast } from '../../shared/ui/Toast'
 import { ApiError } from '../../shared/api/client'
@@ -21,7 +22,7 @@ type DialogState =
   | { kind: 'new-entry'; dir: string }
   | { kind: 'new-folder'; dir: string }
   | { kind: 'rename'; path: string }
-  | { kind: 'move'; path: string }
+  | { kind: 'move'; path: string; isDir: boolean }
   | { kind: 'delete-entry'; path: string }
   | { kind: 'delete-dir'; path: string }
 
@@ -40,6 +41,9 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [dialog, setDialog] = useState<DialogState>(null)
   const longPress = useRef<number | null>(null)
+  // 最近交互的目录：新条目默认创建于「当前选中目录」而非根目录
+  const lastTouchedDir = useRef('')
+  const defaultDir = () => (activePath ? parentPath(activePath) : lastTouchedDir.current)
 
   const tree = useQuery({ queryKey: ['tree'], queryFn: treeApi.get })
 
@@ -59,13 +63,15 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
     },
   })
 
-  const toggle = (p: string) =>
+  const toggle = (p: string) => {
+    lastTouchedDir.current = p
     setExpanded((s) => {
       const n = new Set(s)
       if (n.has(p)) n.delete(p)
       else n.add(p)
       return n
     })
+  }
 
   // 展开选中项的所有祖先
   useEffect(() => {
@@ -90,16 +96,17 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
             { label: '编辑', onClick: () => onOpenEdit(node.path) },
             { label: '历史版本', onClick: () => onOpenHistory(node.path) },
             { label: '重命名…', onClick: () => setDialog({ kind: 'rename', path: node.path }) },
-            { label: '移动到…', onClick: () => setDialog({ kind: 'move', path: node.path }) },
+            { label: '移动到…', onClick: () => setDialog({ kind: 'move', path: node.path, isDir: false }) },
             { label: '删除', danger: true, onClick: () => setDialog({ kind: 'delete-entry', path: node.path }) },
           ]
         : [
-            { label: '新建 entry…', onClick: () => setDialog({ kind: 'new-entry', dir: node.path }) },
+            { label: '新建条目…', onClick: () => setDialog({ kind: 'new-entry', dir: node.path }) },
             { label: '新建目录…', onClick: () => setDialog({ kind: 'new-folder', dir: node.path }) },
             { label: '重命名…', onClick: () => setDialog({ kind: 'rename', path: node.path }) },
-            { label: '移动到…', onClick: () => setDialog({ kind: 'move', path: node.path }) },
+            { label: '移动到…', onClick: () => setDialog({ kind: 'move', path: node.path, isDir: true }) },
             { label: '删除目录', danger: true, onClick: () => setDialog({ kind: 'delete-dir', path: node.path }) },
           ]
+    if (node.type === 'dir') lastTouchedDir.current = node.path
     setMenu({ x: e.clientX, y: e.clientY, items })
   }
 
@@ -147,10 +154,10 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-200 px-2 py-2 dark:border-zinc-800">
-        <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'new-entry', dir: '' })}>
-          ＋ entry
+        <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'new-entry', dir: defaultDir() })}>
+          ＋ 条目
         </Button>
-        <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'new-folder', dir: '' })}>
+        <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'new-folder', dir: defaultDir() })}>
           ＋ 目录
         </Button>
         <Button
@@ -172,7 +179,7 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
           <div className="p-4 text-xs text-rose-600">目录加载失败：{(tree.error as Error)?.message ?? ''}</div>
         )}
         {tree.data && tree.data.root.length === 0 && (
-          <EmptyState icon="🗂" title="还没有内容" hint="点击上方「＋ entry」创建第一篇笔记" />
+          <EmptyState icon="🗂" title="还没有内容" hint="点击上方「＋ 条目」创建第一个条目" />
         )}
         {tree.data && renderNodes(tree.data.root, 0)}
       </div>
@@ -181,8 +188,8 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
 
       {dialog?.kind === 'new-entry' && (
         <PromptDialog
-          title={dialog.dir ? `在 ${dialog.dir}/ 下新建 entry` : '新建 entry'}
-          label="文件名（自动补 .md）"
+          title={dialog.dir ? `在 ${dialog.dir}/ 下新建条目` : '新建条目'}
+          label="条目名（自动补 .md）"
           placeholder="我的笔记"
           validate={(v) => validateName(v) ?? (v.includes('/') ? '不能包含 /' : null)}
           onSubmit={(v) =>
@@ -218,22 +225,20 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
         />
       )}
       {dialog?.kind === 'move' && (
-        <PromptDialog
-          title={`移动到：${dialog.path}`}
-          label="目标目录（相对路径，空为根目录）"
-          initial={parentPath(dialog.path)}
-          validate={(v) => (v && NAME_BAD.test(v) ? '包含非法字符' : null)}
-          onSubmit={(v) => {
-            const target = v ? `${v}/${basename(dialog.path)}` : basename(dialog.path)
+        <MoveDialog
+          currentPath={dialog.path}
+          isDir={dialog.isDir}
+          onClose={() => setDialog(null)}
+          onConfirm={(dir) => {
+            const target = dir ? `${dir}/${basename(dialog.path)}` : basename(dialog.path)
             if (target !== dialog.path) mut.mutate(() => entriesApi.move(dialog.path, target))
           }}
-          onClose={() => setDialog(null)}
         />
       )}
       {dialog?.kind === 'delete-entry' && (
         <ConfirmDialog
-          title="删除 entry"
-          message={`确定删除「${dialog.path}」？可通过该 entry 的历史页恢复。`}
+          title="删除条目"
+          message={`确定删除「${dialog.path}」？可通过该条目的历史页恢复。`}
           danger
           confirmText="删除"
           onConfirm={() => mut.mutate(() => entriesApi.remove(dialog.path))}

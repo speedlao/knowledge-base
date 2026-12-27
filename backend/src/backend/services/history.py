@@ -33,7 +33,7 @@ class HistoryService:
         commits = await self.git.log(full, limit=500)
         target = next((c for c in commits if c.sha.lower().startswith(sha.lower())), None)
         if target is None:
-            raise ApiError(404, "version_not_found", "该版本不属于此 entry 的历史")
+            raise ApiError(404, "version_not_found", "该版本不属于此条目的历史")
         content = await self.git.show(target.sha, full)
         if content is None:
             raise ApiError(404, "version_not_found", "该版本中不存在此文件")
@@ -43,9 +43,9 @@ class HistoryService:
         self._resolve(user, rel)
         full = self._full(user, rel)
         if not await self.git.sha_in_history(sha_from, full):
-            raise ApiError(404, "version_not_found", "from 版本不在此 entry 历史中")
+            raise ApiError(404, "version_not_found", "from 版本不在此条目历史中")
         if sha_to is not None and not await self.git.sha_in_history(sha_to, full):
-            raise ApiError(404, "version_not_found", "to 版本不在此 entry 历史中")
+            raise ApiError(404, "version_not_found", "to 版本不在此条目历史中")
         text = await self.git.diff(full, sha_from, sha_to)
         if text is None:
             raise ApiError(404, "version_not_found", "无法生成 diff")
@@ -56,7 +56,7 @@ class HistoryService:
         full = self._full(user, rel)
         content = await self.git.show(sha, full)
         if content is None:
-            raise ApiError(404, "version_not_found", "该版本不属于此 entry 的历史")
+            raise ApiError(404, "version_not_found", "该版本不属于此条目的历史")
         p.parent.mkdir(parents=True, exist_ok=True)
         _atomic_write(p, content.encode("utf-8"))
         short = sha.lower()[:7]

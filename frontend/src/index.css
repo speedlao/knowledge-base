@@ -2,6 +2,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* 深色主题主背景：rgb(21,21,23) */
+@theme {
+  --color-zinc-950: #151517;
+}
+
 :root {
   --kb-accent: #4f46e5;
 }

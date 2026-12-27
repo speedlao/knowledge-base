@@ -63,9 +63,9 @@ class EntryService:
     async def read(self, user: User, rel: str) -> dict:
         p = resolve_user_path(self._root(user), rel, entry=True)
         if not p.exists():
-            raise ApiError(404, "not_found", "entry 不存在")
+            raise ApiError(404, "not_found", "条目不存在")
         if not p.is_file():
-            raise ApiError(422, "invalid_path", "路径不是 entry")
+            raise ApiError(422, "invalid_path", "路径不是条目")
         content = p.read_bytes().decode("utf-8", errors="replace")
         full = self._full(user, rel)
         commits = await self.git.log(full, limit=1, follow=False)
@@ -85,7 +85,7 @@ class EntryService:
         except UnicodeEncodeError:
             raise ApiError(422, "invalid_content", "内容不是合法文本") from None
         if len(data) > self.settings.max_entry_bytes:
-            raise ApiError(413, "too_large", f"entry 超过 {self.settings.max_entry_bytes} 字节上限")
+            raise ApiError(413, "too_large", f"条目超过 {self.settings.max_entry_bytes} 字节上限")
 
         await self._warn_if_dirty(user)
         full = self._full(user, rel)
@@ -93,7 +93,7 @@ class EntryService:
 
         if base_etag is not None and current != base_etag:
             server_content = p.read_bytes().decode("utf-8", errors="replace") if p.is_file() else None
-            raise ApiError(409, "conflict", "entry 已被其他端修改", details={"content": server_content, "etag": current})
+            raise ApiError(409, "conflict", "条目已被其他端修改", details={"content": server_content, "etag": current})
 
         created = current is None and not p.exists()
         old_bytes = p.read_bytes() if p.is_file() else None
@@ -123,7 +123,7 @@ class EntryService:
     async def delete(self, user: User, rel: str) -> dict:
         p = resolve_user_path(self._root(user), rel, entry=True)
         if not p.is_file():
-            raise ApiError(404, "not_found", "entry 不存在")
+            raise ApiError(404, "not_found", "条目不存在")
         await self._warn_if_dirty(user)
         p.unlink()
         sha = await self.git.commit_paths(user.username, [self._full(user, rel)], f"delete: {rel}")
@@ -131,7 +131,7 @@ class EntryService:
 
     async def move(self, user: User, src: str, dst: str) -> dict:
         if is_entry_path(src) != is_entry_path(dst):
-            raise ApiError(422, "move_kind_mismatch", "只能在同类（entry/目录）之间移动")
+            raise ApiError(422, "move_kind_mismatch", "只能在同类（条目/目录）之间移动")
         src_p = resolve_user_path(self._root(user), src, entry=None)
         dst_p = resolve_user_path(self._root(user), dst, entry=None)
         if not src_p.exists():

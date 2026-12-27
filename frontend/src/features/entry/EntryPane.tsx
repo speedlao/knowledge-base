@@ -234,8 +234,8 @@ export function EntryArea() {
     return (
       <EmptyState
         icon="📒"
-        title="从左侧目录选择文件"
-        hint="或点击目录面板右上角的 + 新建文件；移动端点击左上角 ☰ 打开目录"
+        title="从左侧目录选择一个条目"
+        hint="或点击目录面板右上角的「＋ 条目」新建；移动端点击左上角 ☰ 打开目录"
       />
     )
   }
@@ -253,7 +253,7 @@ export function EntryArea() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
         <div className="text-4xl">{is404 ? '📄' : '⚠️'}</div>
-        <div className="text-sm font-medium">{is404 ? '文件不存在' : '加载失败'}</div>
+        <div className="text-sm font-medium">{is404 ? '条目不存在' : '加载失败'}</div>
         <div className="max-w-md text-xs text-zinc-500">
           <div className="break-all">{path}</div>
           {!is404 && <div className="mt-1">{entryQ.error?.message}</div>}
@@ -262,7 +262,7 @@ export function EntryArea() {
           <Button onClick={() => void entryQ.refetch()}>重试</Button>
           {is404 && (
             <Button variant="primary" onClick={createHere}>
-              新建此文件
+              新建此条目
             </Button>
           )}
         </div>

@@ -90,7 +90,7 @@ def split_relpath(rel: str) -> list[str]:
 def validate_entry_path(rel: str) -> list[str]:
     segs = split_relpath(rel)
     if not segs[-1].lower().endswith(ENTRY_SUFFIX):
-        raise PathError("entry 必须以 .md 结尾")
+        raise PathError("条目必须以 .md 结尾")
     return segs
 
 

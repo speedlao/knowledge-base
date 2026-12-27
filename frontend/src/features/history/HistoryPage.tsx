@@ -76,7 +76,7 @@ export function HistoryPage() {
       {/* 版本内容 + diff */}
       <div className="kb-scroll min-w-0 flex-1 overflow-auto p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Button onClick={() => navigate(`/?path=${encodeURIComponent(path)}`)}>← 返回 entry</Button>
+          <Button onClick={() => navigate(`/?path=${encodeURIComponent(path)}`)}>← 返回条目</Button>
           <Button
             variant="primary"
             onClick={() => setConfirmSha(sha)}
@@ -99,7 +99,7 @@ export function HistoryPage() {
             {diff.data && <DiffView text={diff.data.diff} />}
             {!parent && (
               <div className="rounded-lg bg-zinc-50 p-4 text-xs text-zinc-400 dark:bg-zinc-900">
-                这是该 entry 的首个版本。
+                这是该条目的首个版本。
               </div>
             )}
           </>
@@ -109,7 +109,7 @@ export function HistoryPage() {
       {confirmSha && (
         <ConfirmDialog
           title="恢复版本"
-          message={`将 entry 恢复到 ${confirmSha.slice(0, 7)}？当前内容会保留在该 entry 的历史中。`}
+          message={`将条目恢复到 ${confirmSha.slice(0, 7)}？当前内容会保留在该条目的历史中。`}
           confirmText="恢复"
           onConfirm={async () => {
             try {
