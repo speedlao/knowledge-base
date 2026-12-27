@@ -8,7 +8,7 @@ import { Button, Center, EmptyState, Spinner } from '../../shared/ui/bits'
 import { Icon } from '../../shared/ui/icons'
 import { useToast } from '../../shared/ui/Toast'
 import { useTheme } from '../../app/theme'
-import { EVT_ENTRY_CAPS, EVT_TOGGLE_MODE, emit, on, type EntryCaps } from '../../shared/lib/bus'
+import { EVT_ENTRY_CAPS, EVT_ENSURE_SAVED, EVT_TOGGLE_MODE, emit, on, type EntryCaps } from '../../shared/lib/bus'
 import { CodeEditor, type FocusLine } from './CodeEditor'
 import { ConflictDialog } from './ConflictDialog'
 import { MarkdownView, Toc, type TocItem } from './MarkdownView'
@@ -162,6 +162,23 @@ export function EntryArea() {
 
   // 顶栏按钮 ⇄ 内容区通信
   useEffect(() => on(EVT_TOGGLE_MODE, () => void toggleMode()), [toggleMode])
+
+  // 树移动/重命名打开中的（或包含它的）路径前，先把相关未保存内容落盘
+  useEffect(
+    () =>
+      on(EVT_ENSURE_SAVED, (payload) => {
+        const { prefix, done } = payload as { prefix: string; done: (ok: boolean) => void }
+        const affected = [...dirty.current].filter((d) => d === prefix || d.startsWith(`${prefix}/`))
+        if (affected.length === 0) {
+          done(true)
+          return
+        }
+        void Promise.all(affected.map((d) => doSave(d, { kind: 'auto', silent: true }))).then((rs) =>
+          done(rs.every(Boolean)),
+        )
+      }),
+    [doSave],
+  )
   useEffect(() => {
     const caps: EntryCaps = {
       hasPath: !!path,

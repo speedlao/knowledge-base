@@ -9,12 +9,15 @@ import { MoveDialog } from './MoveDialog'
 import { Button, EmptyState, Spinner } from '../../shared/ui/bits'
 import { useToast } from '../../shared/ui/Toast'
 import { ApiError } from '../../shared/api/client'
+import { EVT_ENSURE_SAVED, emit } from '../../shared/lib/bus'
 
 interface Props {
   activePath: string | null
   onOpen: (path: string) => void
   onOpenEdit: (path: string) => void
   onOpenHistory: (path: string) => void
+  /** 移动/重命名命中打开中的路径后，内容区重新打开新路径 */
+  onReopen: (path: string) => void
 }
 
 type DialogState =
@@ -34,7 +37,7 @@ function validateName(v: string): string | null {
   return null
 }
 
-export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Props) {
+export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReopen }: Props) {
   const qc = useQueryClient()
   const { push } = useToast()
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -71,6 +74,33 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
       qc.invalidateQueries({ queryKey: ['history-diff'] })
     },
   })
+
+  /** 移动/重命名统一入口：打开中的路径受影响时先落盘，成功后把内容区导航到新路径 */
+  const performMove = (from: string, to: string) => {
+    if (from === to) {
+      setDialog(null)
+      return
+    }
+    const openAffected = !!activePath && (activePath === from || activePath.startsWith(`${from}/`))
+    const run = () =>
+      mut.mutate(() => entriesApi.move(from, to), {
+        onSuccess: () => {
+          setDialog(null)
+          if (openAffected && activePath) onReopen(to + activePath.slice(from.length))
+        },
+      })
+    if (!openAffected) {
+      run()
+      return
+    }
+    emit(EVT_ENSURE_SAVED, {
+      prefix: from,
+      done: (ok: boolean) => {
+        if (ok) run()
+        else push('已中止：未保存内容保存失败，请先处理后再操作', 'error')
+      },
+    })
+  }
 
   const toggle = (p: string) => {
     setExpanded((s) => {
@@ -247,8 +277,7 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
           initial={basename(dialog.path)}
           validate={(v) => validateName(v) ?? (v.includes('/') ? '不能包含 /' : null)}
           onSubmit={(v) => {
-            const target = joinParent(dialog.path, dialog.path.endsWith('.md') ? ensureMd(v) : v)
-            if (target !== dialog.path) mut.mutate(() => entriesApi.move(dialog.path, target))
+            performMove(dialog.path, joinParent(dialog.path, dialog.path.endsWith('.md') ? ensureMd(v) : v))
           }}
           onClose={() => setDialog(null)}
         />
@@ -259,13 +288,7 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
           isDir={dialog.isDir}
           onClose={() => setDialog(null)}
           onConfirm={(dir) => {
-            const target = dir ? `${dir}/${basename(dialog.path)}` : basename(dialog.path)
-            if (target === dialog.path) {
-              setDialog(null)
-              return
-            }
-            // 成功才关闭；失败保留对话框便于换目标重试（toast 报错）
-            mut.mutate(() => entriesApi.move(dialog.path, target), { onSuccess: () => setDialog(null) })
+            performMove(dialog.path, dir ? `${dir}/${basename(dialog.path)}` : basename(dialog.path))
           }}
         />
       )}

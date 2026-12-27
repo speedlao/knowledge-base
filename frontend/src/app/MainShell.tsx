@@ -101,6 +101,7 @@ export function MainShell() {
       activePath={activePath}
       onOpen={(p) => openEntry(p, 'view')}
       onOpenEdit={(p) => openEntry(p, 'edit')}
+      onReopen={(p) => openEntry(p, mode)}
       onOpenHistory={(p) => {
         setDrawerOpen(false)
         navigate(`/h/${encodeURIComponent(p)}`)
@@ -252,6 +253,10 @@ export function MainShell() {
                 activePath={activePath}
                 onOpen={(p) => openEntry(p, 'view')}
                 onOpenEdit={(p) => openEntry(p, 'edit')}
+                onReopen={(p) => {
+                  setDrawerOpen(false)
+                  openEntry(p, mode)
+                }}
                 onOpenHistory={(p) => {
                   setDrawerOpen(false)
                   navigate(`/h/${encodeURIComponent(p)}`)

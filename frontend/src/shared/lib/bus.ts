@@ -20,6 +20,8 @@ export function emit(evt: string, payload?: unknown): void {
 
 export const EVT_TOGGLE_MODE = 'kb:toggle-mode'
 export const EVT_ENTRY_CAPS = 'kb:entry-caps'
+/** 树结构变更前请求内容区落盘：{ prefix, done(ok) } */
+export const EVT_ENSURE_SAVED = 'kb:ensure-saved'
 
 export interface EntryCaps {
   hasPath: boolean
