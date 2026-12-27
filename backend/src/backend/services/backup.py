@@ -234,6 +234,15 @@ class BackupService:
         if staged:
             shutil.rmtree(staged.dir, ignore_errors=True)
 
+    def consume(self, token: str) -> StagedBackup:
+        """确认取走：从注册表摘除（confirm 恰好一次），此后取消/gc 均不再触碰该暂存目录，
+        避免长耗时 commit 与并发 DELETE 的竞态。目录由调用方负责清理。"""
+        self._gc_staged()
+        staged = self._staged.pop(token, None)
+        if staged is None:
+            raise ApiError(404, "staging_not_found", "暂存不存在或已被取消/过期，请重新上传")
+        return staged
+
     def _gc_staged(self) -> None:
         now = time.monotonic()
         for t in [t for t, s in self._staged.items() if s.expires_at < now]:

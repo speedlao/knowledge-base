@@ -281,3 +281,23 @@ async def test_backup_files_require_admin(client, app, settings):
     assert (await client.get("/api/admin/backup/files")).status_code == 403
     assert (await client.post("/api/admin/backup/run")).status_code == 403
     assert (await client.post("/api/admin/backup/import/server", json={"name": "auto-20261227-000000.kbbackup.tgz"})).status_code == 403
+
+
+async def test_import_confirm_is_one_shot(client, app, settings):
+    """confirm 消费语义：token 取走即锁定（并发取消无法删进行中目录），重复 confirm 明确 404。"""
+    await as_user(app, settings, client, "boss", is_admin=True)
+    await client.put("/api/entries/keep.md", json={"content": "v1"})
+    snapshot = await _export_bytes(client)
+
+    r = await _upload(client, snapshot)
+    token = r.json()["token"]
+    assert (await client.post(f"/api/admin/backup/import/{token}/confirm")).status_code == 200
+
+    # 已消费：重复 confirm 返回明确 404，而非深入 git 层炸 500
+    r = await client.post(f"/api/admin/backup/import/{token}/confirm")
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "staging_not_found"
+
+    # 恢复结果正确且服务健康
+    r = await client.get("/api/entries/keep.md")
+    assert r.json()["content"] == "v1"

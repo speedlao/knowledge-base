@@ -137,8 +137,11 @@ async def import_upload(admin: AdminUser, svc: BackupSvcDep, file: UploadFile = 
 
 @router.post("/import/{token}/confirm")
 async def import_confirm(admin: AdminUser, svc: BackupSvcDep, token: str):
-    staged = svc.get_staged(token)
-    return await svc.commit(staged)
+    staged = svc.consume(token)  # 取走即锁定：并发取消不再能删除进行中的暂存
+    try:
+        return await svc.commit(staged)
+    finally:
+        shutil.rmtree(staged.dir, ignore_errors=True)
 
 
 @router.delete("/import/{token}", status_code=204)

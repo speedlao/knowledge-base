@@ -102,6 +102,8 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-Proto https;
+        proxy_http_version 1.1;           # 默认 1.0 无 keepalive
+        proxy_read_timeout 300s;           # 备份导入等长请求，60s 默认会误报失败
     }
 }
 ```
