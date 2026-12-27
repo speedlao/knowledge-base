@@ -2,7 +2,7 @@ import type { SVGProps } from 'react'
 
 const paths: Record<string, string> = {
   menu: 'M4 6h16M4 12h16M4 18h16',
-  search: 'M10.5 3a7.5 7.5 0 1 0 4.7 13.4L21 21',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14M16.2 16.2 21 21',
   chevron: 'M9 6l6 6-6 6',
   back: 'M15 6l-6 6 6 6',
   plus: 'M12 5v14M5 12h14',
