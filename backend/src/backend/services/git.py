@@ -197,6 +197,35 @@ class GitService:
             commits.append(Commit(*parts))
         return commits[offset:] if offset else commits
 
+    async def log_deleted(self, prefix: str, *, limit: int = 50) -> list[tuple[Commit, str]]:
+        """前缀下的删除记录（commit, 被删文件路径），按时间新→旧。"""
+        rc, out, _ = await self._git(
+            "log",
+            f"--format=%H{_LOG_SEP}%an{_LOG_SEP}%aI{_LOG_SEP}%s",
+            "--diff-filter=D",
+            "--name-only",
+            f"--max-count={limit * 3}",
+            "--",
+            prefix,
+            check=False,
+        )
+        if rc != 0:
+            return []
+        results: list[tuple[Commit, str]] = []
+        cur: Commit | None = None
+        for line in out.splitlines():
+            if not line.strip():
+                continue
+            parts = line.split(_LOG_SEP, 3)
+            if len(parts) == 4:
+                cur = Commit(*parts)
+                continue
+            if cur is not None and line.endswith(".md"):
+                results.append((cur, line))
+                if len(results) >= limit:
+                    break
+        return results
+
     async def sha_in_history(self, sha: str, full_rel: str) -> bool:
         if not _SHA_RE.match(sha):
             return False

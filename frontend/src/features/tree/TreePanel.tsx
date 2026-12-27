@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { entriesApi, foldersApi, treeApi } from '../../shared/api/api'
 import type { TreeStat } from '../../shared/api/types'
 import { caselessCompare, ensureMd, parentPath, basename } from '../../shared/lib/paths'
 import { ContextMenu, type MenuState } from '../../shared/ui/Menu'
 import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
-import { IconRefresh } from '../../shared/ui/icons'
+import { IconRefresh, IconTrash } from '../../shared/ui/icons'
 import { MoveDialog } from './MoveDialog'
 import { Button, EmptyState, Spinner } from '../../shared/ui/bits'
 import { useToast } from '../../shared/ui/Toast'
@@ -222,6 +223,14 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
         >
           <IconRefresh width={17} height={17} />
         </button>
+        <Link
+          to="/deleted"
+          className="kb-touch rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 flex items-center justify-center"
+          title="最近删除"
+          aria-label="最近删除"
+        >
+          <IconTrash width={16} height={16} />
+        </Link>
       </div>
       <div
         className="kb-scroll min-h-0 flex-1 overflow-auto px-1.5 py-1"

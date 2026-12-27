@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .api import admin, auth, backup, entries, folders, history, search, tree
+from .api import admin, auth, backup, deleted, entries, folders, history, search, tree
 from .config import Settings
 from .db import Database
 from .errors import ApiError, error_body
@@ -113,6 +113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tree.router)
     app.include_router(search.router)
     app.include_router(history.router)
+    app.include_router(deleted.router)
     app.include_router(entries.router)
     app.include_router(folders.router)
     app.include_router(backup.router)

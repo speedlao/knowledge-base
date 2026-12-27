@@ -62,3 +62,35 @@ class HistoryService:
         short = sha.lower()[:7]
         new_sha = await self.git.commit_paths(user.username, [full], f"restore: {rel} @{short}")
         return {"path": rel, "etag": await self.git.blob_sha(full), "commit_sha": new_sha}
+
+    async def recently_deleted(self, user: User, *, limit: int = 30) -> list[dict]:
+        """当前用户的删除记录：每路径取最近一次，已在 HEAD 的（已恢复）剔除。"""
+        prefix = f"users/{user.username}"
+        items: list[dict] = []
+        seen: set[str] = set()
+        for commit, full in await self.git.log_deleted(prefix, limit=limit * 3):
+            rel = full[len(prefix) + 1:]
+            if rel in seen:
+                continue
+            seen.add(rel)
+            if await self.git.blob_sha(full) is not None:
+                continue  # 已恢复过
+            items.append({"path": rel, "deleted_at": commit.date, "deleted_by": commit.author})
+            if len(items) >= limit:
+                break
+        return items
+
+    async def restore_latest(self, user: User, rel: str) -> dict:
+        """按路径恢复最近一个可读取的版本（自动跳过删除 commit）。"""
+        p = self._resolve(user, rel)
+        full = self._full(user, rel)
+        commits = await self.git.log(full, limit=50)
+        for c in commits:
+            content = await self.git.show(c.sha, full)
+            if content is None:
+                continue
+            p.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_write(p, content.encode("utf-8"))
+            new_sha = await self.git.commit_paths(user.username, [full], f"restore: {rel} @{c.sha.lower()[:7]}")
+            return {"path": rel, "restored_sha": c.sha, "etag": await self.git.blob_sha(full), "commit_sha": new_sha}
+        raise ApiError(404, "version_not_found", "未找到可恢复的历史版本")

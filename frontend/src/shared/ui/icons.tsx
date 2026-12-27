@@ -107,3 +107,9 @@ export const IconRefresh = (p: SVGProps<SVGSVGElement>) => (
     <path d="M21 3v5h-5" />
   </Named>
 )
+
+export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
+  <Named {...p}>
+    <path d={paths.trash} />
+  </Named>
+)

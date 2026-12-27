@@ -110,3 +110,16 @@ export const searchApi = {
   search: (q: string, limit = 50) =>
     apiRequest<SearchResult>('GET', '/search', { query: { q, limit } }),
 }
+
+export interface DeletedItem {
+  path: string
+  deleted_at: string
+  deleted_by: string
+}
+
+export const deletedApi = {
+  list: (limit = 30) =>
+    apiRequest<{ items: DeletedItem[] }>('GET', '/deleted', { query: { limit } }),
+  restore: (path: string) =>
+    apiRequest<{ path: string; restored_sha: string }>('POST', '/deleted/restore', { body: { path } }),
+}

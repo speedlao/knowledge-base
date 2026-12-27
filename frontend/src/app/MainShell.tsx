@@ -116,6 +116,8 @@ export function MainShell() {
       ? '系统管理'
       : location.pathname === '/search'
         ? '搜索'
+        : location.pathname === '/deleted'
+          ? '最近删除'
         : location.pathname.startsWith('/h/')
           ? '版本历史'
           : null
