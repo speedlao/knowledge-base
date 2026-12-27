@@ -10,6 +10,7 @@ import {
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import rehypeSlug from 'rehype-slug'
 import { kbSchema } from './sanitize'
@@ -106,7 +107,7 @@ export function MarkdownView({ content, onHeadings }: MarkdownViewProps) {
     <div ref={containerRef} className="kb-md min-w-0 px-4 py-5 md:px-8">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeSanitize, kbSchema], rehypeSlug]}
+        rehypePlugins={[rehypeRaw, [rehypeSanitize, kbSchema], rehypeSlug]}
         components={components}
       >
         {content}
