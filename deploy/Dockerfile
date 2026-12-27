@@ -1,9 +1,13 @@
 # Knowledge Base 单容器镜像：前端构建 → Python 运行时
 # 构建：docker build -f deploy/Dockerfile -t knowledge-base .
-# （国内网络可为 node/python 基础镜像配置 registry mirror 或预拉取 retag）
+# 国内网络 docker.io 常不可达：基础镜像可经 build args 指向镜像站
+# （compose 默认走 docker.m.daocloud.io，海外环境可 export NODE_IMAGE/PYTHON_IMAGE 覆盖）
+
+ARG NODE_IMAGE=docker.m.daocloud.io/library/node:22-alpine
+ARG PYTHON_IMAGE=docker.m.daocloud.io/library/python:3.13-slim
 
 # ── 前端构建 ────────────────────────────────────────────────
-FROM node:22-alpine AS web-build
+FROM ${NODE_IMAGE} AS web-build
 WORKDIR /web
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/.npmrc ./
 # 固定 pnpm 版本（corepack 默认会拉最新大版本，策略/行为随版本变化）
@@ -14,7 +18,8 @@ COPY frontend/ ./
 RUN pnpm build
 
 # ── 运行时 ─────────────────────────────────────────────────
-FROM python:3.13-slim AS runtime
+ARG PYTHON_IMAGE
+FROM ${PYTHON_IMAGE} AS runtime
 
 # git 为 GitService 硬依赖
 RUN apt-get update \
