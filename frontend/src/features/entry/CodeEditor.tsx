@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { EditorState } from '@codemirror/state'
+import { EditorState, Prec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
+import { indentMore } from '@codemirror/commands'
+import { indentUnit } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { basicSetup } from 'codemirror'
 
@@ -17,6 +19,35 @@ interface CodeEditorProps {
   isDark: boolean
   focusLine?: FocusLine | null
 }
+
+/**
+ * Smart Tab（一律插入空格，不写制表符）：
+ * - 有选区 → 缩进选区块
+ * - 光标在行首缩进区 → 按缩进规则对齐到下一级（与 Shift+Tab 成对）
+ * - 光标在行中 → 补空格到下一个制表位（tabSize=4）
+ */
+export type SmartTabPlan = { kind: 'indent' } | { kind: 'insert'; text: string } | null
+
+/** 纯决策函数（可单测） */
+export function planSmartTab(state: EditorState): SmartTabPlan {
+  if (state.selection.ranges.some((r) => !r.empty)) return { kind: 'indent' }
+  const cursor = state.selection.main.head
+  const line = state.doc.lineAt(cursor)
+  const before = line.text.slice(0, cursor - line.from)
+  if (/^[ \t]*$/.test(before)) return { kind: 'indent' }
+  const stop = state.tabSize - ((cursor - line.from) % state.tabSize)
+  return { kind: 'insert', text: ' '.repeat(stop) }
+}
+
+export function handleSmartTab(view: EditorView): boolean {
+  const plan = planSmartTab(view.state)
+  if (!plan) return false
+  if (plan.kind === 'indent') return indentMore(view)
+  view.dispatch(view.state.replaceSelection(plan.text))
+  return true
+}
+
+const smartTab = Prec.high(keymap.of([{ key: 'Tab', run: handleSmartTab }]))
 
 export function CodeEditor({ value, onChange, onSave, isDark, focusLine }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -47,6 +78,9 @@ export function CodeEditor({ value, onChange, onSave, isDark, focusLine }: CodeE
     const state = EditorState.create({
       doc: initialRef.current,
       extensions: [
+        EditorState.tabSize.of(4),
+        indentUnit.of('    '), // 缩进一律用 4 个空格，绝不写制表符
+        smartTab,
         basicSetup,
         markdown(),
         EditorView.lineWrapping,
