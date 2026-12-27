@@ -274,7 +274,7 @@ export function MainShell() {
                       <span className="text-[15px] font-semibold">Knowledge Base</span>
                     </Link>
                     <div className="min-w-0 flex-1" />
-                    <Link to="/search" className={iconBtn + ' -mr-1'} aria-label="搜索">
+                    <Link to="/search" className={iconBtn + ' -mr-1 flex items-center justify-center'} aria-label="搜索">
                       <IconSearch />
                     </Link>
                   </>
@@ -312,7 +312,7 @@ export function MainShell() {
             </form>
             {onEntry && <ModeToggle mode={mode} caps={caps} />}
             {onEntry && activePath && (
-              <Link to={`/h/${encodeURIComponent(activePath)}`} className={iconBtn} title="版本历史">
+              <Link to={`/h/${encodeURIComponent(activePath)}`} className={iconBtn + ' flex items-center justify-center'} title="版本历史">
                 <IconClock />
               </Link>
             )}
