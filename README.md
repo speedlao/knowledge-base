@@ -55,6 +55,25 @@ docker compose exec kb kb create-user --username admin --admin
 数据持久化在命名卷 `kb-data`（`/var/lib/kb`：git repo + SQLite）。数据目录本身就是一个
 标准 git repo，可直接 `git log / git diff` 审计与恢复。
 
+### iPhone 安装为 App（PWA）
+
+iOS 要求 HTTPS 才能以独立 web app 安装，局域网用自带自签证书：
+
+```bash
+cd deploy
+./gen-certs.sh 192.168.1.18   # 生成 certs/（CA 十年、服务器证书 820 天，过期重跑）
+docker compose up -d
+```
+
+iPhone（与服务器同一 Wi-Fi）三步：
+
+1. Safari 打开 `http://192.168.1.18:8080/kb-root-ca.crt` → 下载描述文件 →
+   设置 → 通用 → VPN 与设备管理 → 安装该描述文件
+2. 设置 → 通用 → 关于本机 → 证书信任设置 → 开启「Knowledge Base LAN CA」完全信任
+3. Safari 打开 `https://192.168.1.18:8443` → 分享 → **添加到主屏幕**
+
+主屏幕图标以独立 App 运行（无浏览器栏、可离线阅读）。桌面继续用 `http://192.168.1.18:8000`。
+
 ## 备份与恢复
 
 备份包 `*.kbbackup.tgz` = 全量内容快照（git bundle，含完整历史）+ 用户/会话数据库
