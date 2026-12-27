@@ -1,5 +1,18 @@
 # 更新日志
 
+## v1.0.1（2026-12-27）
+
+- **修复｜备份导入 500「存储操作失败」**：confirm 与并发取消的竞态——改为 token
+  一次性消费语义，取消无法中断进行中的导入；重复/已取消返回明确 404
+- **修复｜子路径部署（KB_ROOT_PATH）iOS 主屏启动白屏**：manifest 的
+  `start_url`/`scope` 由后端按 web_root 动态改写
+- **新增｜阅读渲染 raw HTML**：`<br>`、`<details>` 等经 rehype-raw 解析 +
+  sanitize 白名单过滤（script/事件属性/危险协议仍剔除）
+- **构建｜基础镜像镜像站化**：`NODE_IMAGE`/`PYTHON_IMAGE` build args，
+  默认走 daocloud（docker.io 不可达环境可构建）
+- **部署｜TLS sidecar 移除**：HTTPS/证书归外部 nginx；参考配置进 README
+- **文档**：新增 deploy/README.md 部署手册；CLI 命令与实现对齐；开源化占位符清理
+
 ## v1.0.0（2026-12-27）
 
 Knowledge Base 1.0 正式版本。多用户 Markdown 知识库，git 为唯一事实源。
