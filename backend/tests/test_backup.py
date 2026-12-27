@@ -221,3 +221,63 @@ async def test_auto_backup_tick(client, app, settings, monkeypatch):
 
     monkeypatch.setattr(svc, "export", boom)
     assert await svc.auto_backup_tick() is None
+
+
+async def test_backup_files_lifecycle(client, app, settings):
+    await as_user(app, settings, client, "boss", is_admin=True)
+    await client.put("/api/entries/a.md", json={"content": "v1"})
+
+    r = await client.post("/api/admin/backup/run")
+    assert r.status_code == 200, r.text
+    manual = r.json()
+    assert manual["name"].startswith("kb-manual-")
+    assert manual["kind"] == "manual"
+    assert manual["counts"]["entries"] == 1
+
+    auto_name = await app.state.backup.auto_backup_tick()
+
+    r = await client.get("/api/admin/backup/files")
+    assert r.status_code == 200
+    files = r.json()["files"]
+    names = [f["name"] for f in files]
+    assert manual["name"] in names and auto_name in names
+    kinds = {f["name"]: f["kind"] for f in files}
+    assert kinds[auto_name] == "auto"
+    assert all(f["size"] > 0 for f in files)
+
+    r = await client.get(f"/api/admin/backup/files/{manual['name']}")
+    assert r.status_code == 200 and len(r.content) == manual["size"]
+
+    r = await client.delete(f"/api/admin/backup/files/{manual['name']}")
+    assert r.status_code == 204
+    assert (await client.get(f"/api/admin/backup/files/{manual['name']}")).status_code == 404
+
+    # 非法名（不匹配白名单）→ 404，不泄露路径信息
+    assert (await client.get("/api/admin/backup/files/..evil.kbbackup.tgz")).status_code == 404
+    assert (await client.delete("/api/admin/backup/files/x.kbbackup.tgz")).status_code == 404
+
+
+async def test_server_side_restore(client, app, settings):
+    await as_user(app, settings, client, "boss", is_admin=True)
+    await client.put("/api/entries/a.md", json={"content": "v1"})
+    manual = (await client.post("/api/admin/backup/run")).json()["name"]
+
+    await client.put("/api/entries/a.md", json={"content": "v2"})
+
+    r = await client.post("/api/admin/backup/import/server", json={"name": manual})
+    assert r.status_code == 200, r.text
+    assert r.json()["preview"]["counts"]["entries"] == 1
+
+    r = await client.post(f"/api/admin/backup/import/{r.json()['token']}/confirm")
+    assert r.status_code == 200, r.text
+
+    # boss 及其会话本身在备份内 → cookie 依旧有效，直接验证内容回滚
+    r = await client.get("/api/entries/a.md")
+    assert r.status_code == 200 and r.json()["content"] == "v1"
+
+
+async def test_backup_files_require_admin(client, app, settings):
+    await as_user(app, settings, client, "alice")
+    assert (await client.get("/api/admin/backup/files")).status_code == 403
+    assert (await client.post("/api/admin/backup/run")).status_code == 403
+    assert (await client.post("/api/admin/backup/import/server", json={"name": "auto-20261227-000000.kbbackup.tgz"})).status_code == 403

@@ -33,8 +33,24 @@ export interface BackupPreview {
   counts: { users: number; sessions: number; entries: number }
 }
 
+export interface BackupFileInfo {
+  name: string
+  kind: 'auto' | 'safety' | 'manual'
+  size: number
+  exported_at: string | null
+  counts: { users: number; sessions: number; entries: number } | null
+}
+
 export const backupApi = {
   export: () => apiDownload('/admin/backup', 'kb-backup.kbbackup.tgz'),
+  files: () => apiRequest<{ files: BackupFileInfo[] }>('GET', '/admin/backup/files'),
+  download: (name: string) => apiDownload(`/admin/backup/files/${encodeURIComponent(name)}`, name),
+  remove: (name: string) => apiRequest<void>('DELETE', `/admin/backup/files/${encodeURIComponent(name)}`),
+  runNow: () => apiRequest<BackupFileInfo>('POST', '/admin/backup/run'),
+  importServer: (name: string) =>
+    apiRequest<{ token: string; expires_in: number; preview: BackupPreview }>('POST', '/admin/backup/import/server', {
+      body: { name },
+    }),
   importUpload: (file: File) => {
     const form = new FormData()
     form.append('file', file)

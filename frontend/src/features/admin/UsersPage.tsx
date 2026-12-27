@@ -23,6 +23,8 @@ export function AdminPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState<ImportState>(null)
   const [exporting, setExporting] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [restoring, setRestoring] = useState(false)
   const [creating, setCreating] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -33,9 +35,11 @@ export function AdminPage() {
     | { kind: 'reset'; target: string }
     | { kind: 'toggle'; target: string; active: boolean }
     | { kind: 'admin'; target: string; admin: boolean }
+    | { kind: 'del-backup'; target: string }
   >(null)
 
   const list = useQuery({ queryKey: ['admin-users'], queryFn: adminApi.list, enabled: !!user?.is_admin })
+  const files = useQuery({ queryKey: ['admin-backups'], queryFn: backupApi.files, enabled: !!user?.is_admin })
 
   if (!user?.is_admin) return <EmptyState icon="🔒" title="需要管理员权限" />
   if (list.isPending) return <Center><Spinner className="h-6 w-6" /></Center>
@@ -43,6 +47,35 @@ export function AdminPage() {
 
   const err = (e: unknown) => push(e instanceof ApiError ? e.message : '操作失败', 'error')
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-users'] })
+  const refreshFiles = () => qc.invalidateQueries({ queryKey: ['admin-backups'] })
+
+  const KIND_LABEL: Record<string, string> = { auto: '定时', safety: '恢复前', manual: '手动' }
+  const fmtSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(0)} KB` : `${n} B`)
+
+  const doRunNow = async () => {
+    setRunning(true)
+    try {
+      await backupApi.runNow()
+      push('已备份到服务器', 'success')
+      refreshFiles()
+    } catch (e) {
+      err(e)
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const doRestoreFromServer = async (name: string) => {
+    setRestoring(true)
+    try {
+      const r = await backupApi.importServer(name)
+      setImporting({ phase: 'confirm', token: r.token, name, preview: r.preview })
+    } catch (e) {
+      err(e)
+    } finally {
+      setRestoring(false)
+    }
+  }
 
   const doExport = async () => {
     setExporting(true)
@@ -111,7 +144,7 @@ export function AdminPage() {
   return (
     <div className="mx-auto h-full max-w-3xl overflow-auto p-4 sm:p-6">
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-bold">用户管理</h1>
+        <h1 className="text-lg font-bold">系统管理</h1>
         <Button variant="primary" onClick={() => setCreating((v) => !v)}>
           ＋ 创建用户
         </Button>
@@ -194,19 +227,22 @@ export function AdminPage() {
           当前所有数据，不可撤销；导入前系统会自动留存一份安全备份。
         </p>
         <div className="mt-3 flex gap-2">
-          <Button className="px-3 py-1.5 text-xs" onClick={() => void doExport()} disabled={exporting || !!importing}>
-            {exporting ? '导出中…' : '⬇ 导出备份'}
+          <Button className="px-3 py-1.5 text-xs" onClick={() => void doExport()} disabled={exporting || running || !!importing}>
+            {exporting ? '导出中…' : '⬇ 导出下载'}
+          </Button>
+          <Button className="px-3 py-1.5 text-xs" onClick={() => void doRunNow()} disabled={exporting || running || !!importing}>
+            {running ? '备份中…' : '＋ 立即备份'}
           </Button>
           <Button
             className="px-3 py-1.5 text-xs"
             onClick={doImportPick}
-            disabled={exporting || !!importing}
+            disabled={exporting || running || !!importing}
           >
-            {importing?.phase === 'uploading' ? `上传校验中（${importing.name}）…` : '⬆ 导入备份'}
+            {importing?.phase === 'uploading' ? `上传校验中（${importing.name}）…` : '⬆ 从本地导入'}
           </Button>
-          {importing?.phase === 'applying' && (
+          {(importing?.phase === 'applying' || restoring) && (
             <span className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <Spinner className="h-3.5 w-3.5" /> 恢复中，写操作已暂停…
+              <Spinner className="h-3.5 w-3.5" /> {restoring && !importing ? '校验中…' : '恢复中，写操作已暂停…'}
             </span>
           )}
         </div>
@@ -221,6 +257,66 @@ export function AdminPage() {
             void onFilePicked(file)
           }}
         />
+
+        {files.data && files.data.files.length > 0 && (
+          <div className="mt-4 overflow-hidden rounded-lg ring-1 ring-zinc-200 dark:ring-zinc-700">
+            <table className="w-full text-xs">
+              <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
+                <tr>
+                  <th className="px-3 py-2">备份文件</th>
+                  <th className="px-3 py-2">类型</th>
+                  <th className="px-3 py-2">导出时间</th>
+                  <th className="px-3 py-2">大小</th>
+                  <th className="px-3 py-2">内容</th>
+                  <th className="px-3 py-2 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {files.data.files.map((f) => (
+                  <tr key={f.name} className="border-t border-zinc-100 dark:border-zinc-800">
+                    <td className="max-w-[180px] truncate px-3 py-2 font-mono" title={f.name}>{f.name}</td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={
+                          'rounded px-1.5 py-0.5 ' +
+                          (f.kind === 'safety'
+                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                            : f.kind === 'auto'
+                              ? 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
+                              : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300')
+                        }
+                      >
+                        {KIND_LABEL[f.kind] ?? f.kind}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-zinc-500">{f.exported_at ? new Date(f.exported_at).toLocaleString() : '—'}</td>
+                    <td className="px-3 py-2 text-zinc-500">{fmtSize(f.size)}</td>
+                    <td className="px-3 py-2 text-zinc-500">
+                      {f.counts ? `${f.counts.users} 用户 · ${f.counts.entries} 条目` : '—'}
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          className="px-2 py-1 text-xs"
+                          disabled={!!importing || restoring}
+                          onClick={() => void doRestoreFromServer(f.name)}
+                        >
+                          恢复
+                        </Button>
+                        <Button className="px-2 py-1 text-xs" onClick={() => void backupApi.download(f.name).catch(err)}>
+                          下载
+                        </Button>
+                        <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'del-backup', target: f.name })}>
+                          删除
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {importing?.phase === 'confirm' && (
@@ -284,6 +380,23 @@ export function AdminPage() {
             try {
               await adminApi.patch(dialog.target, { is_admin: !dialog.admin })
               refresh()
+            } catch (e) {
+              err(e)
+            }
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'del-backup' && (
+        <ConfirmDialog
+          title="删除备份"
+          message={<>确定删除备份「{dialog.target}」？此操作不可恢复。</>}
+          danger
+          onConfirm={async () => {
+            try {
+              await backupApi.remove(dialog.target)
+              push('已删除', 'success')
+              refreshFiles()
             } catch (e) {
               err(e)
             }

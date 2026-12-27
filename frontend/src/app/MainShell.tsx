@@ -68,7 +68,7 @@ export function MainShell() {
 
   const breadcrumb = (
     <nav className="flex min-w-0 items-center gap-1 overflow-hidden text-sm text-zinc-500">
-      {location.pathname === '/admin/users' && <span className="font-medium">用户管理</span>}
+      {location.pathname === '/admin/users' && <span className="font-medium">系统管理</span>}
       {location.pathname === '/search' && <span className="font-medium">搜索</span>}
       {location.pathname.startsWith('/h/') && (
         <>
@@ -204,7 +204,7 @@ export function MainShell() {
                 className="block px-3.5 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
                 onClick={() => setUserMenu(false)}
               >
-                用户管理
+                系统管理
               </Link>
             )}
             <Link
