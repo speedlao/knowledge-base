@@ -36,10 +36,10 @@ docker compose up -d --build
 curl -s http://127.0.0.1:8000/api/health          # {"status":"ok"}
 ```
 
-创建第一个用户（容器内 CLI）：
+创建第一个管理员（容器内 CLI，密码留空则交互式输入）：
 
 ```bash
-docker compose exec kb kb user create admin --admin
+docker compose exec kb kb create-user --username admin --admin
 ```
 
 ## 数据迁移（旧服务器 → 新服务器）
@@ -48,11 +48,11 @@ docker compose exec kb kb user create admin --admin
 
 ```bash
 # 旧服务器导出
-docker compose -f deploy/docker-compose.yml exec kb kb backup export -o /tmp/kb.kbbackup.tgz
-scp /tmp/kb.kbbackup.tgz user@新服务器:/tmp/
+docker compose -f deploy/docker-compose.yml exec kb kb backup export -o /tmp
+scp /tmp/*.kbbackup.tgz user@新服务器:/tmp/
 
 # 新服务器：全新库没有用户，而导入接口是 admin-only → 先引导出首个管理员
-docker compose exec kb kb user create admin --admin
+docker compose exec kb kb create-user --username admin --admin
 ```
 
 然后浏览器登录 → **系统管理 → 备份中心 → 导入**：上传 tgz → 校验预览 → 确认全量覆盖。
@@ -81,6 +81,6 @@ cd deploy && docker compose up -d --build
 
 ```bash
 docker compose logs -f kb                 # 后端日志
-docker compose exec kb kb backup export -o /tmp/kb.kbbackup.tgz   # 手动备份
+docker compose exec kb kb backup export -o /var/lib/kb/backups    # 手动备份（-o 为输出目录）
 docker volume ls | grep kb-data           # 数据卷
 ```
