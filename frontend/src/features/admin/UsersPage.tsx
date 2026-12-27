@@ -142,7 +142,7 @@ export function AdminPage() {
   }
 
   return (
-    <div className="mx-auto h-full max-w-3xl overflow-auto p-4 sm:p-6">
+    <div className="mx-auto h-full max-w-4xl overflow-auto p-4 sm:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-lg font-bold">系统管理</h1>
         <Button variant="primary" onClick={() => setCreating((v) => !v)}>
@@ -263,22 +263,24 @@ export function AdminPage() {
             <table className="w-full text-xs">
               <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
                 <tr>
-                  <th className="px-3 py-2">备份文件</th>
-                  <th className="px-3 py-2">类型</th>
-                  <th className="px-3 py-2">导出时间</th>
-                  <th className="px-3 py-2">大小</th>
-                  <th className="px-3 py-2">内容</th>
-                  <th className="px-3 py-2 text-right">操作</th>
+                  <th className="whitespace-nowrap px-3 py-2">备份文件</th>
+                  <th className="whitespace-nowrap px-3 py-2">类型</th>
+                  <th className="whitespace-nowrap px-3 py-2">导出时间</th>
+                  <th className="whitespace-nowrap px-3 py-2">大小</th>
+                  <th className="whitespace-nowrap px-3 py-2">内容</th>
+                  <th className="w-0 whitespace-nowrap px-3 py-2 text-right">操作</th>
                 </tr>
               </thead>
               <tbody>
                 {files.data.files.map((f) => (
                   <tr key={f.name} className="border-t border-zinc-100 dark:border-zinc-800">
-                    <td className="max-w-[180px] truncate px-3 py-2 font-mono" title={f.name}>{f.name}</td>
-                    <td className="px-3 py-2">
+                    <td className="max-w-[220px] truncate px-3 py-2 font-mono" title={f.name}>
+                      {f.name.replace(/\.kbbackup\.tgz$/, '')}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2">
                       <span
                         className={
-                          'rounded px-1.5 py-0.5 ' +
+                          'inline-block whitespace-nowrap rounded px-1.5 py-0.5 ' +
                           (f.kind === 'safety'
                             ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
                             : f.kind === 'auto'
@@ -289,24 +291,28 @@ export function AdminPage() {
                         {KIND_LABEL[f.kind] ?? f.kind}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-zinc-500">{f.exported_at ? new Date(f.exported_at).toLocaleString() : '—'}</td>
-                    <td className="px-3 py-2 text-zinc-500">{fmtSize(f.size)}</td>
-                    <td className="px-3 py-2 text-zinc-500">
+                    <td className="whitespace-nowrap px-3 py-2 text-zinc-500">
+                      {f.exported_at
+                        ? `${new Date(f.exported_at).toLocaleDateString()} ${new Date(f.exported_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                        : '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-zinc-500">{fmtSize(f.size)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-zinc-500">
                       {f.counts ? `${f.counts.users} 用户 · ${f.counts.entries} 条目` : '—'}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="w-0 whitespace-nowrap px-3 py-2">
                       <div className="flex justify-end gap-1">
                         <Button
-                          className="px-2 py-1 text-xs"
+                          className="whitespace-nowrap px-2 py-1 text-xs"
                           disabled={!!importing || restoring}
                           onClick={() => void doRestoreFromServer(f.name)}
                         >
                           恢复
                         </Button>
-                        <Button className="px-2 py-1 text-xs" onClick={() => void backupApi.download(f.name).catch(err)}>
+                        <Button className="whitespace-nowrap px-2 py-1 text-xs" onClick={() => void backupApi.download(f.name).catch(err)}>
                           下载
                         </Button>
-                        <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'del-backup', target: f.name })}>
+                        <Button className="whitespace-nowrap px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'del-backup', target: f.name })}>
                           删除
                         </Button>
                       </div>
