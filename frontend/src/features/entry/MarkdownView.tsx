@@ -50,7 +50,7 @@ function CodeBlock({ className, children }: { className?: string; children?: Rea
   }, [raw, lang, isDark])
 
   return (
-    <div className="kb-code my-4 overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-50 text-[13px] leading-6 dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="kb-code my-4 overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900" style={{ fontSize: '0.867em', lineHeight: 1.85 }}>
       {html ? (
         <div dangerouslySetInnerHTML={{ __html: html }} />
       ) : (

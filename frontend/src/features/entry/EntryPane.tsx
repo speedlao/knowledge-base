@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { entriesApi } from '../../shared/api/api'
@@ -360,11 +360,9 @@ export function EntryArea() {
         {metaBar}
         <div className="flex min-h-0 flex-1">
           <Toc items={headings} containerRef={scrollRef} className="hidden w-56 shrink-0 bg-zinc-50/40 dark:bg-zinc-900/20 lg:block" />
-          <div ref={scrollRef} className="kb-scroll min-w-0 flex-1 overflow-auto">
+          <div ref={scrollRef} className="kb-scroll min-w-0 flex-1 overflow-auto" style={{ '--kb-zoom': fontZoom / 100 } as CSSProperties}>
             <div className="mx-auto max-w-3xl pb-24">
-              <div style={{ zoom: fontZoom / 100 }}>
-                <MarkdownView content={data.content} onHeadings={setHeadings} />
-              </div>
+              <MarkdownView content={data.content} onHeadings={setHeadings} />
             </div>
           </div>
         </div>

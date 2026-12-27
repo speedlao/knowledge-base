@@ -24,21 +24,24 @@ body {
 
 /* ── Markdown 渲染（view 形态）── */
 .kb-md {
-  @apply text-[15px] leading-7 break-words;
+  /* 内容缩放：--kb-zoom 由阅读视图注入（iOS Safari 不支持 CSS zoom，用 em 体系跨端统一） */
+  @apply break-words;
+  font-size: calc(15px * var(--kb-zoom, 1));
+  line-height: 1.85;
 }
-.kb-md h1 { @apply text-2xl font-bold mt-8 mb-4 border-b border-zinc-200 pb-2 dark:border-zinc-800; }
-.kb-md h2 { @apply text-xl font-bold mt-7 mb-3; }
-.kb-md h3 { @apply text-lg font-semibold mt-6 mb-2; }
-.kb-md h4, .kb-md h5, .kb-md h6 { @apply font-semibold mt-5 mb-2; }
+.kb-md h1 { @apply font-bold mt-8 mb-4 border-b border-zinc-200 pb-2 dark:border-zinc-800; font-size: 1.6em; line-height: 1.3; }
+.kb-md h2 { @apply font-bold mt-7 mb-3; font-size: 1.34em; line-height: 1.4; }
+.kb-md h3 { @apply font-semibold mt-6 mb-2; font-size: 1.2em; line-height: 1.4; }
+.kb-md h4, .kb-md h5, .kb-md h6 { @apply font-semibold mt-5 mb-2; font-size: 1.07em; }
 .kb-md p { @apply my-3; }
 .kb-md a { @apply text-indigo-600 hover:underline dark:text-indigo-400; }
 .kb-md ul { @apply list-disc pl-6 my-3 space-y-1; }
 .kb-md ol { @apply list-decimal pl-6 my-3 space-y-1; }
 .kb-md blockquote { @apply border-l-4 border-zinc-300 pl-4 my-3 text-zinc-600 dark:border-zinc-600 dark:text-zinc-400; }
-.kb-md code { @apply rounded bg-zinc-100 px-1.5 py-0.5 text-[13px] font-mono dark:bg-zinc-800; }
-.kb-md pre { @apply overflow-x-auto rounded-lg bg-zinc-50 p-4 my-4 text-[13px] dark:bg-zinc-900; }
+.kb-md code { @apply rounded bg-zinc-100 px-1.5 py-0.5 font-mono dark:bg-zinc-800; font-size: 0.867em; }
+.kb-md pre { @apply overflow-x-auto rounded-lg bg-zinc-50 p-4 my-4 dark:bg-zinc-900; font-size: 0.867em; line-height: 1.85; }
 .kb-md pre code { @apply bg-transparent p-0; }
-.kb-md table { @apply my-4 w-full border-collapse text-sm; display: block; max-width: 100%; overflow-x: auto; }
+.kb-md table { @apply my-4 w-full border-collapse; font-size: 0.933em; display: block; max-width: 100%; overflow-x: auto; }
 .kb-md th, .kb-md td { @apply border border-zinc-300 px-3 py-1.5 text-left dark:border-zinc-700; }
 .kb-md th { @apply bg-zinc-100 font-semibold dark:bg-zinc-800; }
 .kb-md img { @apply my-3 max-w-full rounded; }
