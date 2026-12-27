@@ -5,6 +5,7 @@ import type { TreeStat } from '../../shared/api/types'
 import { caselessCompare, ensureMd, parentPath, basename } from '../../shared/lib/paths'
 import { ContextMenu, type MenuState } from '../../shared/ui/Menu'
 import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
+import { IconRefresh } from '../../shared/ui/icons'
 import { MoveDialog } from './MoveDialog'
 import { Button, EmptyState, Spinner } from '../../shared/ui/bits'
 import { useToast } from '../../shared/ui/Toast'
@@ -213,14 +214,14 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
         <Button className="px-2 py-1 text-xs" onClick={() => setDialog({ kind: 'new-folder', dir: defaultDir() })}>
           ＋ 目录
         </Button>
-        <Button
-          className="ml-auto px-2 py-1 text-xs"
-          variant="ghost"
+        <button
+          className="kb-touch ml-auto rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           onClick={() => void tree.refetch()}
           title="刷新"
+          aria-label="刷新目录树"
         >
-          ⟳
-        </Button>
+          <IconRefresh width={17} height={17} />
+        </button>
       </div>
       <div
         className="kb-scroll min-h-0 flex-1 overflow-auto px-1.5 py-1"
