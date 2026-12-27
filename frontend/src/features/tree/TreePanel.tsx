@@ -260,7 +260,12 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory }: Pro
           onClose={() => setDialog(null)}
           onConfirm={(dir) => {
             const target = dir ? `${dir}/${basename(dialog.path)}` : basename(dialog.path)
-            if (target !== dialog.path) mut.mutate(() => entriesApi.move(dialog.path, target))
+            if (target === dialog.path) {
+              setDialog(null)
+              return
+            }
+            // 成功才关闭；失败保留对话框便于换目标重试（toast 报错）
+            mut.mutate(() => entriesApi.move(dialog.path, target), { onSuccess: () => setDialog(null) })
           }}
         />
       )}
