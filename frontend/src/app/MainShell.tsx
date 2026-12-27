@@ -138,7 +138,15 @@ export function MainShell() {
     : null
   const entryName = activePath ? splitPath(activePath).at(-1) ?? activePath : null
 
-  const openEntry = (p: string, m: 'view' | 'edit' = 'view') => setSearchParams({ path: p, mode: m })
+  // 子路由（/search、/deleted、/h/*、/admin）上打开条目必须钉回 home 路由；
+  // 纯 setSearchParams 会把 query 叠加在当前 pathname 上（如 /deleted?path=…）
+  const openEntry = (p: string, m: 'view' | 'edit' = 'view') => {
+    if (location.pathname === '/') {
+      setSearchParams({ path: p, mode: m })
+    } else {
+      navigate({ pathname: '/', search: new URLSearchParams({ path: p, mode: m }).toString() })
+    }
+  }
 
   const segments = activePath ? splitPath(activePath) : []
 
