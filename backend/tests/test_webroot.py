@@ -56,6 +56,13 @@ async def test_webroot_serves_under_prefix(tmp_path):
     assert (await c.get("/kb/api/health")).json() == {"status": "ok"}
     assert (await c.get("/api/health")).json() == {"status": "ok"}
 
+    # PWA manifest：start_url/scope 动态改写为 web_root（iOS 主屏图标启动路径）
+    r = await c.get("/kb/manifest.webmanifest")
+    assert r.status_code == 200
+    mf = r.json()
+    assert mf["start_url"] == "/kb/" and mf["scope"] == "/kb/"
+    assert "application/manifest+json" in r.headers["content-type"]
+
     # api 404 仍返回 JSON 错误体
     r = await c.get("/kb/api/nope")
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
@@ -70,6 +77,8 @@ async def test_root_default_injects_slash_base(tmp_path):
     # 根路径模式 manifest 不改写
     assert 'href="/manifest.webmanifest"' in r.text
     assert (await c.get("/api/health")).status_code == 200
+    mf = (await c.get("/manifest.webmanifest")).json()
+    assert mf["start_url"] == "/" and mf["scope"] == "/"
 
 
 def test_root_path_normalization():

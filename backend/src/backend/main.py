@@ -8,7 +8,9 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+import json
+
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api import admin, auth, backup, deleted, entries, folders, history, search, tree
@@ -151,6 +153,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async def spa(full_path: str):
             if full_path.startswith("api/"):
                 return JSONResponse(status_code=404, content=error_body("not_found", "接口不存在"))
+            if full_path == "manifest.webmanifest":
+                # start_url/scope 是前端构建期根绝对路径；子路径部署必须动态改写，
+                # 否则 iOS「添加到主屏幕」的图标会打开 /（跳过 web_root）白屏
+                manifest = json.loads((static_root / "manifest.webmanifest").read_text(encoding="utf-8"))
+                manifest["start_url"] = f"{root}/"
+                manifest["scope"] = f"{root}/"
+                return Response(json.dumps(manifest, ensure_ascii=False), media_type="application/manifest+json")
             candidate = (static_root / full_path).resolve()
             if candidate.is_file() and candidate.is_relative_to(static_root):
                 return FileResponse(candidate)
