@@ -377,6 +377,7 @@ export function EntryArea() {
             </div>
           </div>
         </div>
+        {sharing && <ShareDialog path={path} onClose={() => setSharing(false)} />}
       </div>
     )
   }
