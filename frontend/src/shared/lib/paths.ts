@@ -26,6 +26,12 @@ export function displayBase(p: string): string {
   return basename(p).replace(/\.md$/i, '')
 }
 
+/** 收件箱虚拟目录（与后端 INBOX_VIRTUAL 同步） */
+export const INBOX = '收件箱'
+export function isInboxPath(p: string): boolean {
+  return p === INBOX || p.startsWith(`${INBOX}/`)
+}
+
 export function ensureMd(name: string): string {
   return name.toLowerCase().endsWith('.md') ? name : `${name}.md`
 }

@@ -45,6 +45,16 @@ export interface BackupFileInfo {
   counts: { users: number; sessions: number; entries: number } | null
 }
 
+export const sharesApi = {
+  share: (path: string, to: string) =>
+    apiRequest<{ to: string; path: string; name: string; deduped: boolean }>('POST', '/shares', { body: { path, to } }),
+  recipients: () =>
+    apiRequest<{ recipients: Array<{ username: string; last_shared_at: string; share_count: number }> }>(
+      'GET',
+      '/shares/recipients',
+    ),
+}
+
 export const backupApi = {
   export: () => apiDownload('/admin/backup', 'kb-backup.kbbackup.tgz'),
   files: () => apiRequest<{ files: BackupFileInfo[] }>('GET', '/admin/backup/files'),

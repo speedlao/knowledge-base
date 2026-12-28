@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { entriesApi, foldersApi, treeApi } from '../../shared/api/api'
 import type { TreeStat } from '../../shared/api/types'
-import { caselessCompare, ensureMd, parentPath, basename, displayBase } from '../../shared/lib/paths'
+import { caselessCompare, ensureMd, parentPath, basename, displayBase, isInboxPath } from '../../shared/lib/paths'
 import { ContextMenu, type MenuState } from '../../shared/ui/Menu'
+import { ShareDialog } from '../share/ShareDialog'
 import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
 import { IconRefresh, IconTrash } from '../../shared/ui/icons'
 import { MoveDialog } from './MoveDialog'
@@ -30,6 +31,7 @@ type DialogState =
   | { kind: 'move'; path: string; isDir: boolean }
   | { kind: 'delete-entry'; path: string }
   | { kind: 'delete-dir'; path: string }
+  | { kind: 'share'; path: string }
 
 const NAME_BAD = /[\\/:*?"<>|\x00-\x1f]/
 
@@ -129,16 +131,24 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
   }, [activePath])
 
   const openMenu = (e: { clientX: number; clientY: number }, node: TreeStat) => {
+    const inboxOwned = isInboxPath(node.path)
+    // 系统收件箱节点：无任何菜单动作（design-v1.1 §4/§8）
+    if ('system' in node && node.system === 'inbox') return
     const items =
       node.type === 'entry'
         ? [
             { label: '打开', onClick: () => onOpen(node.path) },
             { label: '编辑', onClick: () => onOpenEdit(node.path) },
             { label: '历史版本', onClick: () => onOpenHistory(node.path) },
-            { label: '重命名…', onClick: () => setDialog({ kind: 'rename', path: node.path }) },
+            // 收件箱副本禁止重命名（发件人层级语义不可篡改），且不允许新建
+            ...(inboxOwned ? [] : [{ label: '重命名…', onClick: () => setDialog({ kind: 'rename', path: node.path }) }]),
             { label: '移动到…', onClick: () => setDialog({ kind: 'move', path: node.path, isDir: false }) },
+            { label: '分享…', onClick: () => setDialog({ kind: 'share', path: node.path }) },
             { label: '删除', danger: true, onClick: () => setDialog({ kind: 'delete-entry', path: node.path }) },
           ]
+        : inboxOwned
+          ? // 发件人层级：仅整体删除（批量清理），禁新建/重命名/移动
+            [{ label: '删除目录', danger: true, onClick: () => setDialog({ kind: 'delete-dir', path: node.path }) }]
         : [
             { label: '新建条目…', onClick: () => setDialog({ kind: 'new-entry', dir: node.path }) },
             { label: '新建目录…', onClick: () => setDialog({ kind: 'new-folder', dir: node.path }) },
@@ -199,7 +209,10 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
           <span className="w-4 shrink-0 text-center text-xs opacity-60">
             {node.type === 'dir' ? (expanded.has(node.path) ? '▾' : '▸') : '📄'}
           </span>
-          <span className="truncate">{node.type === 'dir' ? node.name : displayBase(node.path)}</span>
+          <span className="truncate">
+            {'system' in node && node.system === 'inbox' ? '📥 ' : ''}
+            {node.type === 'dir' ? node.name : displayBase(node.path)}
+          </span>
         </div>
         {node.type === 'dir' && expanded.has(node.path) && renderNodes(node.children, depth + 1)}
       </div>
@@ -302,6 +315,7 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
           }}
         />
       )}
+      {dialog?.kind === 'share' && <ShareDialog path={dialog.path} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'delete-entry' && (
         <ConfirmDialog
           title="删除条目"

@@ -11,6 +11,7 @@ import { useTheme } from '../../app/theme'
 import { EVT_ENTRY_CAPS, EVT_ENSURE_SAVED, EVT_TOGGLE_MODE, emit, on, type EntryCaps } from '../../shared/lib/bus'
 import { CodeEditor, type FocusLine } from './CodeEditor'
 import { ConflictDialog } from './ConflictDialog'
+import { ShareDialog } from '../share/ShareDialog'
 import { MarkdownView, Toc, type TocItem } from './MarkdownView'
 import { initialSaveState, saveReducer, timeStr, type SaveKind } from './saveMachine'
 import { queryClient } from '../../app/providers'
@@ -40,6 +41,7 @@ export function EntryArea() {
 
   const [save, dispatch] = useReducer(saveReducer, initialSaveState)
   const [conflictOpen, setConflictOpen] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [tick, setTick] = useState(0)
   const [headings, setHeadings] = useState<TocItem[]>([])
   const [fontZoom, setFontZoom] = useState(() => {
@@ -347,6 +349,13 @@ export function EntryArea() {
         </div>
       )}
       <button
+        onClick={() => setSharing(true)}
+        className="kb-touch flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
+      >
+        <Icon name="share" size={14} />
+        分享
+      </button>
+      <button
         onClick={() => navigate(`/h/${encodeURIComponent(path)}`)}
         className="kb-touch flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
       >
@@ -436,6 +445,7 @@ export function EntryArea() {
           onClose={() => setConflictOpen(false)}
         />
       )}
+      {sharing && <ShareDialog path={path} onClose={() => setSharing(false)} />}
     </div>
   )
 }

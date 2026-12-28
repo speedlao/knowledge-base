@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, create_engine, event
+from sqlalchemy import UniqueConstraint
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
@@ -48,6 +49,19 @@ class UserSession(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     user_agent: Mapped[str] = mapped_column(String(255), default="")
+
+
+class SharedContact(Base):
+    """分享对象历史（v1.1）：仅作输入辅助，有效性每次分享实时校验。"""
+
+    __tablename__ = "shared_contacts"
+    __table_args__ = (UniqueConstraint("sharer_id", "recipient"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sharer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    recipient: Mapped[str] = mapped_column(String(32))
+    last_shared_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    share_count: Mapped[int] = mapped_column(default=1)
 
 
 class Database:

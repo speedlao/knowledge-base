@@ -13,7 +13,7 @@ import json
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .api import admin, auth, backup, deleted, entries, folders, history, search, tree
+from .api import admin, auth, backup, deleted, entries, folders, history, search, shares, tree
 from .config import Settings
 from .db import Database
 from .errors import ApiError, error_body
@@ -112,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 顺序敏感：history 必须先于 entries（/{path:path} 贪婪匹配）
     app.include_router(auth.router)
     app.include_router(admin.router)
+    app.include_router(shares.router)
     app.include_router(tree.router)
     app.include_router(search.router)
     app.include_router(history.router)

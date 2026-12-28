@@ -6,7 +6,7 @@ from pathlib import Path
 from ..config import Settings
 from ..db import User
 from ..errors import ApiError
-from ..security.pathguard import resolve_user_path
+from ..security.pathguard import INBOX_PHYSICAL, inbox_map_display, inbox_map_read, resolve_user_path
 from .entries import _atomic_write
 from .git import GitService
 
@@ -17,14 +17,21 @@ class HistoryService:
         self.git = git
 
     def _full(self, user: User, rel: str) -> str:
-        return f"users/{user.username}/{rel}"
+        return f"users/{user.username}/{inbox_map_read(rel)}"
+
+    @staticmethod
+    def _follow_ok(full: str) -> bool:
+        """收件箱副本禁用 --follow：git 会把与源文件 100% 相同的复制追认到源路径，
+        从而向接收方泄露分享者私有历史（design-v1.1：追溯只到分享 commit 本身）。"""
+        return f"/{INBOX_PHYSICAL}/" not in full
 
     def _resolve(self, user: User, rel: str) -> Path:
         return resolve_user_path(self.settings.users_root / user.username, rel, entry=True)
 
     async def history(self, user: User, rel: str, limit: int, offset: int) -> list[dict]:
         self._resolve(user, rel)
-        commits = await self.git.log(self._full(user, rel), limit=min(limit, 100), offset=offset)
+        full = self._full(user, rel)
+        commits = await self.git.log(full, limit=min(limit, 100), offset=offset, follow=self._follow_ok(full))
         return [vars(c) for c in commits]
 
     async def content_at(self, user: User, rel: str, sha: str) -> dict:
@@ -69,7 +76,7 @@ class HistoryService:
         items: list[dict] = []
         seen: set[str] = set()
         for commit, full in await self.git.log_deleted(prefix, limit=limit * 3):
-            rel = full[len(prefix) + 1:]
+            rel = inbox_map_display(full[len(prefix) + 1:])
             if rel in seen:
                 continue
             seen.add(rel)

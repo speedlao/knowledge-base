@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..config import Settings
 from ..errors import ApiError
+from ..security.pathguard import INBOX_PHYSICAL, inbox_map_display
 
 
 def search(settings: Settings, user_root: Path, q: str, limit: int) -> dict:
@@ -18,7 +19,12 @@ def search(settings: Settings, user_root: Path, q: str, limit: int) -> dict:
     scanned = 0
     truncated = False
 
-    for dirpath, dirnames, filenames in os.walk(user_root, followlinks=False):
+    def _walk_roots():  # v1.1：收件箱内容可搜（结果虚拟路径展示）
+        yield from os.walk(user_root, followlinks=False)
+        if (user_root / INBOX_PHYSICAL).is_dir():
+            yield from os.walk(user_root / INBOX_PHYSICAL, followlinks=False)
+
+    for dirpath, dirnames, filenames in _walk_roots():
         dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
         for name in sorted(filenames):
             if scanned >= settings.search_max_files:
@@ -30,7 +36,7 @@ def search(settings: Settings, user_root: Path, q: str, limit: int) -> dict:
             if os.path.islink(fp) or not os.path.isfile(fp):
                 continue
             scanned += 1
-            rel = os.path.relpath(fp, user_root)
+            rel = inbox_map_display(os.path.relpath(fp, user_root))
             name_hit = qn in name.casefold()
             line: int | None = None
             preview: str | None = None

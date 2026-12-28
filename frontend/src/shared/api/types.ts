@@ -23,6 +23,8 @@ export interface TreeDirStat {
   path: string
   type: 'dir'
   children: TreeStat[]
+  /** 系统目录标记（v1.1：'inbox' = 收件箱，菜单裁剪依据） */
+  system?: 'inbox'
 }
 
 export type TreeStat = TreeEntryStat | TreeDirStat

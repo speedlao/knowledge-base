@@ -89,10 +89,14 @@ body: { "path": "笔记/会议纪要.md",   // 分享者库内条目（允许源
    罕见，最坏情形是序号撞车后被原子写覆盖——可接受，不引入锁）。
 6. 原子落盘：复用条目层 `tmp + fsync + os.replace`（`EntryService._atomic_write` 提升
    为共享工具或复制实现）。
-7. git 入库：`commit_paths(to, [目标rel], "create: 收件箱/<分享者>/<name>.md ← shared by <分享者>")`，
-   **commit author = 接收者**——该 commit 发生在接收者的库里，是"接收者库出现了新文件"
-   这一事实；来源透明化由 message 后缀承担（`_sanitize_message` 同样清洗）。
+7. git 入库：`commit_paths(分享者, [目标rel], "create: 收件箱/<分享者>/<name>.md ← shared by <分享者>")`，
+   **commit author = 分享者**（用户决定：接收者的历史树保留来源追溯）；接收者后续
+   编辑该副本时 commit 自然转为接收者本人。来源透明化另由 message 后缀承担。
    提交失败不回滚文件（与欢迎条目同策略：留未提交态可读，`logging.warning`）。
+
+   **安全细节（实施中补强）**：收件箱路径的历史查询**禁用 `git log --follow`**——
+   git 会把与源文件 100% 相同的复制追认到源路径，从而把分享者的**完整私有历史**泄露给
+   接收方；追溯只应到分享 commit 本身。
 8. 写分享对象历史（§6）。
 
 无 DB 事务参与内容写入：分享 = 一次文件系统写 + git commit，与条目编辑同一崩溃域模型。
@@ -218,5 +222,6 @@ shared_contacts
 4. 行为矩阵逐格：收件箱内编辑✔删除✔移出✔；新建/改名/移入/内部互移 → 403 `system_dir_readonly`。
 5. 物理路径直访（`.kb-inbox/…`）→ PathGuard 422；树 JSON 不泄露物理名。
 6. 历史：首分享后 `GET recipients` 含之；二次分享 `share_count=2` 且排序前移；上限 50。
-7. git：收件箱 commit `author = 接收者`、message 含 `← shared by <分享者>`；移出的 move 产生 rename 历史。
+7. git：收件箱分享 commit `author = 分享者`、message 含 `← shared by <分享者>`；接收者编辑后
+   最新 commit `author = 接收者`；历史不追认到分享者源文件（无其编辑记录）；移出的 move 产生 rename 历史。
 8. 维护模式：`.kb.maintenance` 存在时分享 503。

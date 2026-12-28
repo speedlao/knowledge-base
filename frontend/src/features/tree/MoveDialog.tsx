@@ -4,7 +4,7 @@ import { treeApi } from '../../shared/api/api'
 import type { TreeStat } from '../../shared/api/types'
 import { Modal } from '../../shared/ui/Modal'
 import { Button, EmptyState, Spinner } from '../../shared/ui/bits'
-import { caselessCompare, parentPath } from '../../shared/lib/paths'
+import { caselessCompare, parentPath, isInboxPath } from '../../shared/lib/paths'
 
 interface DirRow {
   path: string // '' = 根目录
@@ -45,7 +45,11 @@ export function MoveDialog({
     const out: DirRow[] = [{ path: '', name: '根目录', depth: 0 }]
     if (tree.data) flattenDirs(tree.data.root, 0, out)
     return out.filter(
-      (r) => r.path !== currentPath && !(isDir && r.path.startsWith(`${currentPath}/`)),
+      (r) =>
+        r.path !== currentPath &&
+        !(isDir && r.path.startsWith(`${currentPath}/`)) &&
+        // 收件箱只收不发：不能作为移动目标（design-v1.1 §4）
+        !isInboxPath(r.path),
     )
   }, [tree.data, currentPath, isDir])
 

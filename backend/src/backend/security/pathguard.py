@@ -20,6 +20,35 @@ MAX_SEGMENT = 200
 MAX_SEGMENT_BYTES = 240
 MAX_PATH_BYTES = 500
 ENTRY_SUFFIX = ".md"
+
+# ── 收件箱（v1.1 分享）：物理 .kb-inbox（隐藏段 → 用户输入永远构造不出，树/搜索默认跳过），
+# 虚拟「收件箱」由 tree 注入与条目端点映射产生。设计见 doc/design-v1.1.md ──
+INBOX_VIRTUAL = "收件箱"
+INBOX_PHYSICAL = ".kb-inbox"
+
+
+def inbox_map_read(rel: str) -> str:
+    """虚拟 → 物理前缀替换；非收件箱路径原样返回。仅在校验后由系统内部调用。"""
+    if rel == INBOX_VIRTUAL:
+        return INBOX_PHYSICAL
+    if rel.startswith(INBOX_VIRTUAL + "/"):
+        return INBOX_PHYSICAL + rel[len(INBOX_VIRTUAL):]
+    return rel
+
+
+def inbox_is_inbox(rel: str) -> bool:
+    """（虚拟口径的）rel 是否指向收件箱内。"""
+    mapped = inbox_map_read(rel)
+    return mapped == INBOX_PHYSICAL or mapped.startswith(INBOX_PHYSICAL + "/")
+
+
+def inbox_map_display(rel: str) -> str:
+    """物理 → 虚拟：对外展示路径（git/搜索输出），不泄露物理目录名。"""
+    if rel == INBOX_PHYSICAL:
+        return INBOX_VIRTUAL
+    if rel.startswith(INBOX_PHYSICAL + "/"):
+        return INBOX_VIRTUAL + rel[len(INBOX_PHYSICAL):]
+    return rel
 _ALLOWED_EXTRA = set("-_. ")
 _FORBIDDEN = set("\\:*?\"<>|/\x00")
 _ALLOWED_MARKS = {"Mn", "Mc"}  # 组合字符（重音/天城体等）

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ..config import Settings
 from ..errors import ApiError
+from ..security.pathguard import INBOX_PHYSICAL, INBOX_VIRTUAL
 
 
 def build_tree(settings: Settings, user_root: Path) -> list[dict]:
@@ -56,4 +57,11 @@ def build_tree(settings: Settings, user_root: Path) -> list[dict]:
             )
         return nodes
 
-    return walk(user_root, "", 1)
+    nodes = walk(user_root, "", 1)
+    # v1.1 收件箱：物理 .kb-inbox 存在且非空才注入虚拟首层节点（置顶，system 标记驱动前端裁剪）
+    inbox = user_root / INBOX_PHYSICAL
+    if inbox.is_dir():
+        children = walk(inbox, INBOX_VIRTUAL, 2)
+        if children:
+            nodes.insert(0, {"name": INBOX_VIRTUAL, "path": INBOX_VIRTUAL, "type": "dir", "system": "inbox", "children": children})
+    return nodes

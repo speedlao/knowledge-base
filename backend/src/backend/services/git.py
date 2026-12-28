@@ -156,7 +156,10 @@ class GitService:
         if not paths:
             return None
         async with self._lock:
-            await self._git("add", "-A", "--", *paths)
+            rc, _, err = await self._git("add", "-A", "--", *paths, check=False)
+            # 容忍"路径既不在文件系统也不在 index"（如删除从未提交过的空目录）；其余错误照常抛
+            if rc != 0 and "did not match any files" not in err:
+                raise GitError(f"git add 失败({rc}): {err.strip()}")
             _, status, _ = await self._git("status", "--porcelain", "--", *paths)
             if not status.strip():
                 return None

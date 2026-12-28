@@ -9,6 +9,7 @@ const paths: Record<string, string> = {
   edit: 'M4 20h4L20 8l-4-4L4 16v4z',
   trash: 'M3 7h18M9.5 7V3.5h5v3.5M5 7l1.2 14h11.6L19 7',
   history: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3 4v5h5M12 8v4l3 2',
+  share: 'M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6',
   sun: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   file: 'M6 2h9l5 5v15H6zM15 2v5h5',
@@ -111,5 +112,11 @@ export const IconRefresh = (p: SVGProps<SVGSVGElement>) => (
 export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
   <Named {...p}>
     <path d={paths.trash} />
+  </Named>
+)
+
+export const IconShare = (p: SVGProps<SVGSVGElement>) => (
+  <Named {...p}>
+    <path d={paths.share} />
   </Named>
 )
