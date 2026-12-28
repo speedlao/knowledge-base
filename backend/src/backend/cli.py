@@ -10,7 +10,7 @@ from sqlalchemy import select
 from .config import Settings
 from .db import Database, User
 from .errors import ApiError
-from .services.users import create_user, set_password, user_dict
+from .services.users import WELCOME_ENTRY, create_user, set_password, user_dict, write_welcome_file
 
 
 def _settings(args: argparse.Namespace) -> Settings:
@@ -130,6 +130,16 @@ def main(argv: list[str] | None = None) -> None:
             with db.session() as s:
                 u = create_user(s, settings, args.username, _ask_password(args.password), is_admin=args.admin)
                 print(f"已创建用户 {u.username}{'（管理员）' if u.is_admin else ''}")
+            rel = write_welcome_file(settings, u.username)
+            if rel:
+                import asyncio
+
+                from .services.git import GitService
+
+                try:  # 服务进程可能正在提交：尽力而为，失败留未提交态（仍可读）
+                    asyncio.run(GitService(settings.repo_dir).commit_paths(u.username, [rel], f"create: {WELCOME_ENTRY}"))
+                except Exception as e:  # noqa: BLE001
+                    print(f"提示：欢迎条目已写入但 git 提交失败（{e}），下次提交时将入库", file=sys.stderr)
         except ApiError as e:
             print(f"错误：{e.message}", file=sys.stderr)
             sys.exit(1)

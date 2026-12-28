@@ -57,3 +57,25 @@ async def test_enable_disable_roundtrip(client, app, settings):
 
     client.cookies.clear()
     assert (await login(client, "dave")).status_code == 200
+
+
+async def test_new_user_welcome_entry(client, app, settings):
+    """建号自带欢迎条目：位于新用户根目录、内容正确、可重复创建不报错。"""
+    from urllib.parse import quote
+
+    from backend.services.users import WELCOME_ENTRY, write_welcome_file
+
+    make_user(app, settings, "admin0", is_admin=True)
+    await as_user(app, settings, client, "admin0", is_admin=True)
+    assert (await client.post("/api/admin/users", json={"username": "bob", "password": PASSWORD})).status_code == 201
+
+    client.cookies.clear()
+    assert (await login(client, "bob", PASSWORD)).status_code == 200
+    r = await client.get(f"/api/entries/{quote(WELCOME_ENTRY)}")
+    assert r.status_code == 200
+    assert r.json()["content"].startswith("# Markdown")
+    # 根目录（无子路径分隔）
+    assert "/" not in WELCOME_ENTRY
+
+    # 幂等：文件已存在时跳过
+    assert write_welcome_file(settings, "bob") is None

@@ -1,6 +1,8 @@
 """用户 CRUD（仅 admin / CLI 可达）。"""
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,6 +13,27 @@ from ..security.passwords import hash_password
 from ..security.pathguard import validate_username
 
 MIN_PASSWORD_LEN = 8
+
+WELCOME_ENTRY = "Markdown Quick Start.md"
+_WELCOME_ASSET = Path(__file__).resolve().parent.parent / "resources" / "markdown-quick-start.md"
+
+
+def write_welcome_file(settings: Settings, username: str) -> str | None:
+    """新用户根目录放欢迎条目（已存在则跳过）。返回 repo 相对路径供 git 提交，未写返回 None。"""
+    target = settings.users_root / username / WELCOME_ENTRY
+    if target.exists():
+        return None
+    data = _WELCOME_ASSET.read_bytes()
+    tmp = target.with_name(f"{target.name}.tmp-{os.getpid()}")
+    try:
+        with tmp.open("wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return Path(os.path.relpath(target, settings.repo_dir)).as_posix()
 
 
 def create_user(db: Session, settings: Settings, username: str, password: str, *, is_admin: bool = False) -> User:

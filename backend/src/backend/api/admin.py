@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from ..deps import AdminUser, DbDep, SettingsDep
+from ..deps import AdminUser, DbDep, GitDep, SettingsDep
 from ..services import users as users_svc
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -32,8 +34,15 @@ def list_users(admin: AdminUser, db: DbDep):
 
 
 @router.post("/users", status_code=201)
-def create_user(admin: AdminUser, body: UserCreateReq, db: DbDep, settings: SettingsDep):
+async def create_user(admin: AdminUser, body: UserCreateReq, db: DbDep, settings: SettingsDep, git: GitDep):
     user = users_svc.create_user(db, settings, body.username, body.password, is_admin=body.is_admin)
+    rel = users_svc.write_welcome_file(settings, user.username)
+    if rel:
+        # 欢迎条目入历史尽力而为：提交失败不阻塞建号（文件已原子落盘，未提交态仍可读）
+        try:
+            await git.commit_paths(user.username, [rel], f"create: {users_svc.WELCOME_ENTRY}")
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).warning("欢迎条目提交失败：%s", rel, exc_info=True)
     return users_svc.user_dict(user)
 
 
