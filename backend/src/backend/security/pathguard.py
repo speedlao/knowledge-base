@@ -49,7 +49,8 @@ def inbox_map_display(rel: str) -> str:
     if rel.startswith(INBOX_PHYSICAL + "/"):
         return INBOX_VIRTUAL + rel[len(INBOX_PHYSICAL):]
     return rel
-_ALLOWED_EXTRA = set("-_. ")
+# 括号：对齐 OS 式"副本 (2)"命名（分享去重）；进程调用为 argv 列表，无 shell 注入面
+_ALLOWED_EXTRA = set("-_. ()")
 _FORBIDDEN = set("\\:*?\"<>|/\x00")
 _ALLOWED_MARKS = {"Mn", "Mc"}  # 组合字符（重音/天城体等）
 

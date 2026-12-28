@@ -108,3 +108,9 @@ def test_resolve_rejects_deep_escape(tmp_path: Path):
     root.mkdir()
     with pytest.raises((PathError, ApiError)):
         resolve_user_path(root, "a/../../../etc/passwd", entry=None)
+
+
+def test_parentheses_allowed_in_segment():
+    # 分享去重名「x (2).md」必须可读写（v1.1.1 回归）
+    assert validate_entry_path("a/纪要 (2).md")
+    assert validate_entry_path("纪要 (2).md")

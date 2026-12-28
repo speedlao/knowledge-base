@@ -87,6 +87,11 @@ async def test_share_dedup_and_forward(client, app, settings):
         r = await client.post("/api/shares", json={"path": "笔记/纪要.md", "to": "bob"})
         assert r.status_code == 201 and r.json()["name"] == expect_name
 
+    # 回归：带 (N) 去重名的副本必须可正常读取（PathGuard 字符白名单需放行括号）
+    r = await bob.get(f"/api/entries/{quote(f'{INBOX}/alice/纪要 (2).md')}")
+    assert r.status_code == 200, r.text
+    assert "唯一词quux" in r.json()["content"]
+
     # bob 转发收到的副本（源在收件箱内 = 转发）
     carol = await _user_client(app, "carol")
     r = await bob.post("/api/shares", json={"path": f"{INBOX}/alice/纪要.md", "to": "carol"})

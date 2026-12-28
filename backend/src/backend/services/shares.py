@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..config import Settings
 from ..db import SharedContact, User, iso, utcnow
 from ..errors import ApiError
-from ..security.pathguard import INBOX_PHYSICAL, INBOX_VIRTUAL, inbox_map_read, resolve_user_path
+from ..security.pathguard import INBOX_PHYSICAL, INBOX_VIRTUAL, inbox_map_read, resolve_user_path, validate_entry_path
 from .entries import _atomic_write
 from .git import GitService
 
@@ -56,6 +56,8 @@ class ShareService:
                 raise ApiError(409, "too_many_duplicates", "对方收件箱重名过多，请清理后再试")
             stem = src_name[:-3] if src_name.lower().endswith(".md") else src_name
             final = f"{stem} ({n}).md"
+        # 读写闭环一致性：副本名必须能通过接收方的 PathGuard 读取（分享落盘不走 guard）
+        validate_entry_path(final)
 
         # 4) 原子写 + git 入库（author = 分享者：在接收者库中保留来源追溯；
         #    接收者后续编辑写入自然转为接收者本人）
