@@ -17,6 +17,8 @@ import { EVT_ENSURE_SAVED, emit } from '../../shared/lib/bus'
 interface Props {
   activePath: string | null
   onOpen: (path: string) => void
+  /** 删除了当前打开的条目（或其所在目录）后回到"无打开条目"态 */
+  onCloseEntry: () => void
   onOpenEdit: (path: string) => void
   onOpenHistory: (path: string) => void
   /** 移动/重命名命中打开中的路径后，内容区重新打开新路径 */
@@ -41,7 +43,7 @@ function validateName(v: string): string | null {
   return null
 }
 
-export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReopen }: Props) {
+export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpenHistory, onReopen }: Props) {
   const qc = useQueryClient()
   const { push } = useToast()
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -322,7 +324,11 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
           message={`确定删除「${dialog.path}」？可通过该条目的历史页恢复。`}
           danger
           confirmText="删除"
-          onConfirm={() => mut.mutate(() => entriesApi.remove(dialog.path))}
+          onConfirm={() =>
+            mut.mutate(() => entriesApi.remove(dialog.path), {
+              onSuccess: () => dialog.path === activePath && onCloseEntry(),
+            })
+          }
           onClose={() => setDialog(null)}
         />
       )}
@@ -332,7 +338,12 @@ export function TreePanel({ activePath, onOpen, onOpenEdit, onOpenHistory, onReo
           message={`确定递归删除目录「${dialog.path}」及其全部内容？`}
           danger
           confirmText="递归删除"
-          onConfirm={() => mut.mutate(() => foldersApi.remove(dialog.path, true))}
+          onConfirm={() =>
+            mut.mutate(() => foldersApi.remove(dialog.path, true), {
+              onSuccess: () =>
+                activePath && (activePath === dialog.path || activePath.startsWith(`${dialog.path}/`)) && onCloseEntry(),
+            })
+          }
           onClose={() => setDialog(null)}
         />
       )}

@@ -184,6 +184,7 @@ export function MainShell() {
     <TreePanel
       activePath={activePath}
       onOpen={(p) => openEntry(p, 'view')}
+      onCloseEntry={() => setSearchParams({})}
       onOpenEdit={(p) => openEntry(p, 'edit')}
       onReopen={(p) => openEntry(p, mode)}
       onOpenHistory={(p) => navigate(`/h/${encodeURIComponent(p)}`)}
