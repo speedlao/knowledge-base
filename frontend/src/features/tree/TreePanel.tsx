@@ -180,6 +180,10 @@ export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpen
 
   const renderNodes = (nodes: TreeStat[], depth: number) => {
     const sorted = [...nodes].sort((a, b) => {
+      // 系统收件箱恒置本层末位（design-v1.1：系统目录不抢占工作区首位）
+      const aIn = 'system' in a && a.system === 'inbox'
+      const bIn = 'system' in b && b.system === 'inbox'
+      if (aIn !== bIn) return aIn ? 1 : -1
       if (a.type !== b.type) return a.type === 'dir' ? -1 : 1
       return caselessCompare(a.name, b.name)
     })

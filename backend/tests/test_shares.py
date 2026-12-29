@@ -11,6 +11,11 @@ from tests.conftest import PASSWORD, as_user, login, make_user
 INBOX = "收件箱"
 
 
+
+def _inbox_of(nodes: list) -> dict:
+    """收件箱恒置末位（v1.1.3），按 system 标记取节点。"""
+    return next(n for n in nodes if n.get("system") == "inbox")
+
 async def _user_client(app, username: str) -> AsyncClient:
     c = AsyncClient(transport=ASGITransport(app=app), base_url="http://t")
     c.headers["X-KB-Client"] = "web"
@@ -41,9 +46,9 @@ async def test_share_basic(client, app, settings):
 
     tree = (await bob.get("/api/tree")).json()
     nodes = tree["root"]
-    first = nodes[0]
-    assert first["name"] == INBOX and first["system"] == "inbox"  # 置顶 + 系统标记
-    assert first["children"][0]["name"] == "alice"
+    last = nodes[-1]
+    assert last["name"] == INBOX and last["system"] == "inbox"  # 恒置末位 + 系统标记
+    assert last["children"][0]["name"] == "alice"
 
     r = await bob.get(f"/api/entries/{quote(f'{INBOX}/alice/纪要.md')}")
     assert r.status_code == 200 and "唯一词quux" in r.json()["content"]
@@ -126,7 +131,7 @@ async def test_inbox_rules(client, app, settings):
     assert r.status_code == 200
     # 发件人层级删除：源侧处置，允许（删空后收件箱节点消失）
     assert (await bob.delete(f"/api/folders/{quote(f'{INBOX}/alice')}?recursive=true")).status_code == 200
-    assert (await bob.get("/api/tree")).json()["root"][0]["name"] != INBOX
+    assert INBOX not in [n["name"] for n in (await bob.get("/api/tree")).json()["root"]]
     await bob.aclose()
 
 
@@ -214,7 +219,7 @@ async def test_unread_badges(client, app, settings):
     await client.put("/api/entries/另一篇.md", json={"content": "第二篇"})
     assert (await client.post("/api/shares", json={"path": "另一篇.md", "to": "bob"})).status_code == 201
 
-    inbox = (await bob.get("/api/tree")).json()["root"][0]
+    inbox = _inbox_of((await bob.get("/api/tree")).json()["root"])
     assert inbox["system"] == "inbox" and inbox["unread"] == 2
     sender = inbox["children"][0]
     assert sender["unread"] == 2
@@ -222,19 +227,19 @@ async def test_unread_badges(client, app, settings):
 
     # 打开一篇 → 计数减一、该条目未读消失
     assert (await bob.get(f"/api/entries/{quote(f'{INBOX}/alice/纪要.md')}")).status_code == 200
-    inbox = (await bob.get("/api/tree")).json()["root"][0]
+    inbox = _inbox_of((await bob.get("/api/tree")).json()["root"])
     assert inbox["unread"] == 1
     flags = {e["name"]: e.get("unread") for e in inbox["children"][0]["children"]}
     assert flags["纪要.md"] is None and flags["另一篇.md"] is True
 
     # 未读条目被移出 → 标记随路径清理
     assert (await bob.post("/api/entries/move", json={"from": f"{INBOX}/alice/另一篇.md", "to": "我的另一篇.md"})).status_code == 200
-    inbox = (await bob.get("/api/tree")).json()["root"][0]
+    inbox = _inbox_of((await bob.get("/api/tree")).json()["root"])
     assert "unread" not in inbox  # 仅剩已读的纪要副本
 
     # 删除发件人层级（含未读）→ 再分享同名重新出现未读
     assert (await bob.delete(f"/api/folders/{quote(f'{INBOX}/alice')}?recursive=true")).status_code == 200
     assert (await client.post("/api/shares", json={"path": "笔记/纪要.md", "to": "bob"})).status_code == 201
-    inbox = (await bob.get("/api/tree")).json()["root"][0]
+    inbox = _inbox_of((await bob.get("/api/tree")).json()["root"])
     assert inbox["unread"] == 1
     await bob.aclose()

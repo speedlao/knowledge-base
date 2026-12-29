@@ -68,7 +68,7 @@ def build_tree(settings: Settings, user_root: Path, unread: set[str] | None = No
                 count = _annotate_unread(children, unread)
                 if count:
                     node["unread"] = count
-            nodes.insert(0, node)
+            nodes.append(node)  # 系统收件箱恒置本层末位
     return nodes
 
 
