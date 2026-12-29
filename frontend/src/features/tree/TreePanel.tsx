@@ -7,7 +7,7 @@ import { caselessCompare, ensureMd, parentPath, basename, displayBase, isInboxPa
 import { ContextMenu, type MenuState } from '../../shared/ui/Menu'
 import { ShareDialog } from '../share/ShareDialog'
 import { ConfirmDialog, PromptDialog } from '../../shared/ui/Modal'
-import { IconRefresh, IconTrash } from '../../shared/ui/icons'
+import { Icon, IconRefresh, IconTrash } from '../../shared/ui/icons'
 import { MoveDialog } from './MoveDialog'
 import { Button, EmptyState, Spinner } from '../../shared/ui/bits'
 import { useToast } from '../../shared/ui/Toast'
@@ -224,11 +224,35 @@ export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpen
             if (longPress.current) window.clearTimeout(longPress.current)
           }}
         >
-          <span className="w-4 shrink-0 text-center text-xs opacity-60">
-            {node.type === 'dir' ? (expanded.has(node.path) ? '▾' : '▸') : '📄'}
+          <span className="flex w-7 shrink-0 items-center justify-center">
+            {node.type === 'dir' ? (
+              <>
+                <span className="w-2.5 text-[10px] leading-none opacity-50">
+                  {expanded.has(node.path) ? '▾' : '▸'}
+                </span>
+                {'system' in node && node.system === 'inbox' ? (
+                  <span className="text-[13px] leading-none">📥</span>
+                ) : (
+                  <Icon name="folder" size={13} className="shrink-0 text-amber-500" />
+                )}
+              </>
+            ) : (
+              <>
+                <span className="w-2.5" />
+                <Icon name="file" size={13} className="shrink-0 text-indigo-400" />
+              </>
+            )}
           </span>
-          <span className="truncate">
-            {'system' in node && node.system === 'inbox' ? '📥 ' : ''}
+          <span
+            className={
+              'truncate ' +
+              (node.type === 'dir'
+                ? 'font-medium text-zinc-800 dark:text-zinc-100'
+                : node.unread
+                  ? 'font-medium text-zinc-900 dark:text-zinc-50'
+                  : 'text-zinc-600 dark:text-zinc-400')
+            }
+          >
             {node.type === 'dir' ? node.name : displayBase(node.path)}
           </span>
           {node.type === 'entry' && node.unread && (
