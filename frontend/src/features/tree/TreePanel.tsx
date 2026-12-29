@@ -282,8 +282,8 @@ export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpen
         {node.type === 'dir' && expanded.has(node.path) && renderNodes(node.children, depth + 1)}
       </div>
       )
-      })
-    )
+    })()
+  ))
   }
 
   return (
