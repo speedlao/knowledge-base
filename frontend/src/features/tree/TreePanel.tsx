@@ -184,13 +184,32 @@ export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpen
       return caselessCompare(a.name, b.name)
     })
     return sorted.map((node) => (
+      (() => {
+      const isSel = selected?.path === node.path
+      const isActive = activePath === node.path
+      // 选中/当前行整体反色：文字与图标继承行色，普通行才上分级色
+      const textCls =
+        isSel || isActive
+          ? 'truncate'
+          : node.type === 'dir'
+            ? 'truncate font-medium text-zinc-800 dark:text-zinc-100'
+            : node.unread
+              ? 'truncate font-medium text-zinc-900 dark:text-zinc-50'
+              : 'truncate text-zinc-600 dark:text-zinc-400'
+      const iconCls =
+        isSel || isActive
+          ? 'shrink-0 opacity-90'
+          : node.type === 'dir'
+            ? 'shrink-0 text-amber-500'
+            : 'shrink-0 text-indigo-400'
+      return (
       <div key={node.path}>
         <div
           className={
             'flex cursor-pointer select-none items-center gap-1 rounded py-1.5 pr-2 text-sm ' +
-            (selected?.path === node.path
+            (isSel
               ? 'bg-indigo-600 text-white'
-              : activePath === node.path
+              : isActive
                 ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200'
                 : 'hover:bg-zinc-100 dark:hover:bg-zinc-800')
           }
@@ -233,30 +252,26 @@ export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpen
                 {'system' in node && node.system === 'inbox' ? (
                   <span className="text-[13px] leading-none">📥</span>
                 ) : (
-                  <Icon name="folder" size={13} className="shrink-0 text-amber-500" />
+                  <Icon name="folder" size={13} className={iconCls} />
                 )}
               </>
             ) : (
               <>
                 <span className="w-2.5" />
-                <Icon name="file" size={13} className="shrink-0 text-indigo-400" />
+                <Icon name="file" size={13} className={iconCls} />
               </>
             )}
           </span>
           <span
-            className={
-              'truncate ' +
-              (node.type === 'dir'
-                ? 'font-medium text-zinc-800 dark:text-zinc-100'
-                : node.unread
-                  ? 'font-medium text-zinc-900 dark:text-zinc-50'
-                  : 'text-zinc-600 dark:text-zinc-400')
-            }
+            className={textCls}
           >
             {node.type === 'dir' ? node.name : displayBase(node.path)}
           </span>
           {node.type === 'entry' && node.unread && (
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" title="未读" />
+            <span
+              className={'h-1.5 w-1.5 shrink-0 rounded-full ' + (isSel ? 'bg-white' : isActive ? 'bg-indigo-600' : 'bg-indigo-500')}
+              title="未读"
+            />
           )}
           {node.type === 'dir' && node.unread ? (
             <span className="ml-auto shrink-0 rounded-full bg-rose-500 px-1.5 py-px text-[10px] font-medium leading-4 text-white">
@@ -266,7 +281,9 @@ export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpen
         </div>
         {node.type === 'dir' && expanded.has(node.path) && renderNodes(node.children, depth + 1)}
       </div>
-    ))
+      )
+      })
+    )
   }
 
   return (
