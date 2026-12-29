@@ -22,9 +22,15 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
+    // 用 pointerdown 而非 click：触摸长按开菜单后手指松开的合成 click 不会误关，
+    // 而下一次点菜单外任意处即关（与高亮取消同一手势完成，不再慢一拍）
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && e.target instanceof Node && ref.current.contains(e.target)) return
+      onClose()
+    }
     // 下一帧再挂监听，避免打开它的点击/长按事件立即关闭
     const t = window.setTimeout(() => {
-      window.addEventListener('click', close)
+      window.addEventListener('pointerdown', onDown)
       window.addEventListener('contextmenu', close)
       window.addEventListener('scroll', close, true)
       window.addEventListener('resize', close)
@@ -32,7 +38,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState | null; onClo
     window.addEventListener('keydown', onKey)
     return () => {
       window.clearTimeout(t)
-      window.removeEventListener('click', close)
+      window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('contextmenu', close)
       window.removeEventListener('scroll', close, true)
       window.removeEventListener('resize', close)
