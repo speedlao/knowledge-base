@@ -64,6 +64,18 @@ class SharedContact(Base):
     share_count: Mapped[int] = mapped_column(default=1)
 
 
+class InboxUnread(Base):
+    """收件箱未读（v1.1.2）：分享落箱即未读，打开条目即已读；path 为虚拟收件箱路径。"""
+
+    __tablename__ = "inbox_unread"
+    __table_args__ = (UniqueConstraint("user_id", "path"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    path: Mapped[str] = mapped_column(String(512))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Database:
     def __init__(self, path: Path):
         self.path = path

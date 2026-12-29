@@ -4,7 +4,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..deps import CurrentUser, EntryServiceDep
+from ..deps import CurrentUser, DbDep, EntryServiceDep
+from ..services.shares import clear_unread, mark_read
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 
@@ -23,13 +24,17 @@ class MoveReq(BaseModel):
 
 
 @router.post("/move")
-async def move_entries(user: CurrentUser, body: MoveReq, svc: EntryServiceDep):
-    return await svc.move(user, body.src, body.dst)
+async def move_entries(user: CurrentUser, body: MoveReq, svc: EntryServiceDep, db: DbDep):
+    result = await svc.move(user, body.src, body.dst)
+    clear_unread(db, user, body.src)  # 移出收件箱（或删旧位）→ 未读标记随路径消失
+    return result
 
 
 @router.get("/{path:path}")
-async def read_entry(user: CurrentUser, path: str, svc: EntryServiceDep):
-    return await svc.read(user, path)
+async def read_entry(user: CurrentUser, path: str, svc: EntryServiceDep, db: DbDep):
+    result = await svc.read(user, path)
+    mark_read(db, user, path)  # 打开即已读（非收件箱条目为无操作）
+    return result
 
 
 @router.put("/{path:path}")
@@ -46,5 +51,7 @@ async def put_entry(
 
 
 @router.delete("/{path:path}")
-async def delete_entry(user: CurrentUser, path: str, svc: EntryServiceDep):
-    return await svc.delete(user, path)
+async def delete_entry(user: CurrentUser, path: str, svc: EntryServiceDep, db: DbDep):
+    result = await svc.delete(user, path)
+    clear_unread(db, user, path)
+    return result

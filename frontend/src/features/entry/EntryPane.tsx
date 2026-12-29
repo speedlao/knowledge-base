@@ -14,6 +14,7 @@ import { ConflictDialog } from './ConflictDialog'
 import { ShareDialog } from '../share/ShareDialog'
 import { MarkdownView, Toc, type TocItem } from './MarkdownView'
 import { initialSaveState, saveReducer, timeStr, type SaveKind } from './saveMachine'
+import { isInboxPath } from '../../shared/lib/paths'
 import { queryClient } from '../../app/providers'
 
 interface Draft {
@@ -44,6 +45,12 @@ export function EntryArea() {
   const [sharing, setSharing] = useState(false)
   const [tick, setTick] = useState(0)
   const [headings, setHeadings] = useState<TocItem[]>([])
+
+  // 打开收件箱条目即已读（后端 GET 顺带清未读）→ 刷新树角标
+  useEffect(() => {
+    if (entryQ.data && isInboxPath(path)) queryClient.invalidateQueries({ queryKey: ['tree'] })
+  }, [entryQ.data, path])
+
   const [fontZoom, setFontZoom] = useState(() => {
     const v = Number(localStorage.getItem('kb:fontzoom'))
     if (v >= 60 && v <= 200) return v

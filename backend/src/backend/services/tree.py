@@ -10,7 +10,7 @@ from ..errors import ApiError
 from ..security.pathguard import INBOX_PHYSICAL, INBOX_VIRTUAL
 
 
-def build_tree(settings: Settings, user_root: Path) -> list[dict]:
+def build_tree(settings: Settings, user_root: Path, unread: set[str] | None = None) -> list[dict]:
     counter = [0]
 
     def _count() -> None:
@@ -63,5 +63,25 @@ def build_tree(settings: Settings, user_root: Path) -> list[dict]:
     if inbox.is_dir():
         children = walk(inbox, INBOX_VIRTUAL, 2)
         if children:
-            nodes.insert(0, {"name": INBOX_VIRTUAL, "path": INBOX_VIRTUAL, "type": "dir", "system": "inbox", "children": children})
+            node: dict = {"name": INBOX_VIRTUAL, "path": INBOX_VIRTUAL, "type": "dir", "system": "inbox", "children": children}
+            if unread:
+                count = _annotate_unread(children, unread)
+                if count:
+                    node["unread"] = count
+            nodes.insert(0, node)
     return nodes
+
+
+def _annotate_unread(nodes: list[dict], unread: set[str]) -> int:
+    """收件箱子树未读标注：条目 unread=True，目录 unread=子树计数。返回本层合计。"""
+    total = 0
+    for node in nodes:
+        if node["type"] == "dir":
+            count = _annotate_unread(node["children"], unread)
+            if count:
+                node["unread"] = count
+            total += count
+        elif node["path"] in unread:
+            node["unread"] = True
+            total += 1
+    return total

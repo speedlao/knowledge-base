@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import Settings
-from ..db import SharedContact, User, iso, utcnow
+from ..db import InboxUnread, SharedContact, User, iso, utcnow
 from ..errors import ApiError
 from ..security.pathguard import INBOX_PHYSICAL, INBOX_VIRTUAL, inbox_map_read, resolve_user_path, validate_entry_path
 from .entries import _atomic_write
@@ -78,6 +78,11 @@ class ShareService:
             row.share_count += 1
         else:
             db.add(SharedContact(sharer_id=sharer.id, recipient=recipient.username))
+        # 未读标记：接收者未打开前在树上挂角标（重复分享同名已存在则不重复计）
+        if not db.scalar(
+            select(InboxUnread).where(InboxUnread.user_id == recipient.id, InboxUnread.path == display_rel)
+        ):
+            db.add(InboxUnread(user_id=recipient.id, path=display_rel))
         db.commit()
 
         return {"to": recipient.username, "path": display_rel, "name": final, "deduped": final != src_name}
@@ -94,3 +99,24 @@ def list_contacts(db: Session, sharer_id: int, *, limit: int = 50) -> list[dict]
         {"username": r.recipient, "last_shared_at": iso(r.last_shared_at), "share_count": r.share_count}
         for r in rows
     ]
+
+
+# ── 未读标记维护 ────────────────────────────────────────────
+def unread_paths(db: Session, user: User) -> set[str]:
+    return set(db.scalars(select(InboxUnread.path).where(InboxUnread.user_id == user.id)))
+
+
+def mark_read(db: Session, user: User, rel: str) -> None:
+    db.query(InboxUnread).filter_by(user_id=user.id, path=rel).delete()
+    db.commit()
+
+
+def clear_unread(db: Session, user: User, rel: str, *, subtree: bool = False) -> None:
+    """条目删除/移出清精确记录；目录删除连子树前缀清理。"""
+    q = db.query(InboxUnread).filter(InboxUnread.user_id == user.id)
+    if subtree:
+        q = q.filter((InboxUnread.path == rel) | InboxUnread.path.startswith(f"{rel}/"))
+    else:
+        q = q.filter(InboxUnread.path == rel)
+    q.delete()
+    db.commit()

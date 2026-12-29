@@ -16,6 +16,8 @@ export interface TreeEntryStat {
   type: 'entry'
   size: number
   mtime: string
+  /** 收件箱副本未读（分享到达且未打开） */
+  unread?: boolean
 }
 
 export interface TreeDirStat {
@@ -25,6 +27,8 @@ export interface TreeDirStat {
   children: TreeStat[]
   /** 系统目录标记（v1.1：'inbox' = 收件箱，菜单裁剪依据） */
   system?: 'inbox'
+  /** 收件箱子树未读合计 */
+  unread?: number
 }
 
 export type TreeStat = TreeEntryStat | TreeDirStat

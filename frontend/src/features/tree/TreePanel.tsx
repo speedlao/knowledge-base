@@ -63,7 +63,8 @@ export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpen
     }
   }, [activePath])
 
-  const tree = useQuery({ queryKey: ['tree'], queryFn: treeApi.get })
+  // 30s 轮询：新分享到达时未读角标自动浮现
+  const tree = useQuery({ queryKey: ['tree'], queryFn: treeApi.get, refetchInterval: 30_000 })
 
   const invalidateTree = () => qc.invalidateQueries({ queryKey: ['tree'] })
   const onError = (e: unknown) => push(e instanceof ApiError ? e.message : '操作失败', 'error')
@@ -215,6 +216,14 @@ export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpen
             {'system' in node && node.system === 'inbox' ? '📥 ' : ''}
             {node.type === 'dir' ? node.name : displayBase(node.path)}
           </span>
+          {node.type === 'entry' && node.unread && (
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" title="未读" />
+          )}
+          {node.type === 'dir' && node.unread ? (
+            <span className="ml-auto shrink-0 rounded-full bg-rose-500 px-1.5 py-px text-[10px] font-medium leading-4 text-white">
+              {node.unread}
+            </span>
+          ) : null}
         </div>
         {node.type === 'dir' && expanded.has(node.path) && renderNodes(node.children, depth + 1)}
       </div>

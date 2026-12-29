@@ -203,3 +203,38 @@ async def test_share_blocked_in_maintenance(client, app, settings):
         assert r.status_code == 503
     finally:
         flag.unlink()
+
+
+# ── 9 未读角标 ──────────────────────────────────────────────
+async def test_unread_badges(client, app, settings):
+    await _setup(app, settings, client)
+    bob = await _user_client(app, "bob")
+
+    assert (await client.post("/api/shares", json={"path": "笔记/纪要.md", "to": "bob"})).status_code == 201
+    await client.put("/api/entries/另一篇.md", json={"content": "第二篇"})
+    assert (await client.post("/api/shares", json={"path": "另一篇.md", "to": "bob"})).status_code == 201
+
+    inbox = (await bob.get("/api/tree")).json()["root"][0]
+    assert inbox["system"] == "inbox" and inbox["unread"] == 2
+    sender = inbox["children"][0]
+    assert sender["unread"] == 2
+    assert all(e.get("unread") is True for e in sender["children"])
+
+    # 打开一篇 → 计数减一、该条目未读消失
+    assert (await bob.get(f"/api/entries/{quote(f'{INBOX}/alice/纪要.md')}")).status_code == 200
+    inbox = (await bob.get("/api/tree")).json()["root"][0]
+    assert inbox["unread"] == 1
+    flags = {e["name"]: e.get("unread") for e in inbox["children"][0]["children"]}
+    assert flags["纪要.md"] is None and flags["另一篇.md"] is True
+
+    # 未读条目被移出 → 标记随路径清理
+    assert (await bob.post("/api/entries/move", json={"from": f"{INBOX}/alice/另一篇.md", "to": "我的另一篇.md"})).status_code == 200
+    inbox = (await bob.get("/api/tree")).json()["root"][0]
+    assert "unread" not in inbox  # 仅剩已读的纪要副本
+
+    # 删除发件人层级（含未读）→ 再分享同名重新出现未读
+    assert (await bob.delete(f"/api/folders/{quote(f'{INBOX}/alice')}?recursive=true")).status_code == 200
+    assert (await client.post("/api/shares", json={"path": "笔记/纪要.md", "to": "bob"})).status_code == 201
+    inbox = (await bob.get("/api/tree")).json()["root"][0]
+    assert inbox["unread"] == 1
+    await bob.aclose()
