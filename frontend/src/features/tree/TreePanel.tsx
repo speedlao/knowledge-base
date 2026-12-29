@@ -46,7 +46,22 @@ function validateName(v: string): string | null {
 export function TreePanel({ activePath, onOpen, onCloseEntry, onOpenEdit, onOpenHistory, onReopen }: Props) {
   const qc = useQueryClient()
   const { push } = useToast()
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  // 展开态持久化：mobile 打开条目会整屏卸载树组件，返回时从缓存恢复（跨刷新同理）
+  const [expanded, setExpanded] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('kb-tree-expanded')
+      return raw ? new Set<string>(JSON.parse(raw) as string[]) : new Set()
+    } catch {
+      return new Set()
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem('kb-tree-expanded', JSON.stringify([...expanded]))
+    } catch {
+      /* 存储满等异常忽略，仅失去持久化 */
+    }
+  }, [expanded])
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [dialog, setDialog] = useState<DialogState>(null)
   const longPress = useRef<number | null>(null)
