@@ -74,3 +74,25 @@ body {
 @media (pointer: coarse) {
   .kb-touch { min-height: 44px; min-width: 44px; }
 }
+
+/* ── 可点击元素光标统一 ──
+   原生 button 默认 cursor:default，与自制 .cursor-pointer 元素混排时手感不一致；
+   全局统一：可点即 pointer，禁用即 not-allowed（个别需要特殊光标的组件可加
+   inline style / !cursor-* 覆盖） */
+button:not(:disabled),
+[role='button']:not(:disabled),
+summary,
+select:not(:disabled),
+input[type='checkbox']:not(:disabled),
+input[type='radio']:not(:disabled),
+input[type='submit']:not(:disabled),
+input[type='file']:not(:disabled),
+input[type='range']:not(:disabled) {
+  cursor: pointer;
+}
+button:disabled,
+select:disabled,
+textarea:disabled,
+input:disabled {
+  cursor: not-allowed;
+}
